@@ -12,22 +12,20 @@
 2. [从干净克隆启动](#2-从干净克隆启动)
 3. [本地开发](#3-本地开发)
 4. [生产部署](#4-生产部署)
-5. [Docker 部署](#5-docker-部署)
-6. [已有数据库基线化](#6-已有数据库基线化)
-7. [回滚方案](#7-回滚方案)
-8. [常见问题](#8-常见问题)
+5. [已有数据库基线化](#5-已有数据库基线化)
+6. [回滚方案](#6-回滚方案)
+7. [常见问题](#7-常见问题)
 
 ---
 
 ## 1. 环境要求
 
-| 组件    | 版本                        |
-| ------- | --------------------------- |
-| Node.js | >= 20（推荐 22 LTS）        |
-| npm     | >= 9                        |
-| Prisma  | 7.x（随 `package.json`）    |
-| 数据库  | SQLite（默认，文件型）      |
-| Docker  | 可选，用于标准化 Linux 部署 |
+| 组件    | 版本                     |
+| ------- | ------------------------ |
+| Node.js | >= 20（推荐 22 LTS）     |
+| npm     | >= 9                     |
+| Prisma  | 7.x（随 `package.json`） |
+| 数据库  | SQLite（默认，文件型）   |
 
 环境变量参考 [`.env.example`](./.env.example)：
 
@@ -140,66 +138,7 @@ node scripts/smoke-prod.mjs
 
 ---
 
-## 5. Docker 部署
-
-### 构建镜像
-
-```bash
-docker compose build
-```
-
-### 初始化数据库
-
-首次启动前，先对空库执行迁移与 seed（使用与运行容器相同的 volume）：
-
-```bash
-docker compose run --rm ops npx prisma migrate deploy
-docker compose run --rm ops npx prisma db seed
-```
-
-`ADMIN_PASSWORD` 必须通过宿主机环境或 `.env` 注入：
-
-```ini
-JWT_SECRET=your-strong-secret-key
-INTERNAL_API_KEY=your-internal-api-key
-ADMIN_USERNAME=system-admin
-ADMIN_PASSWORD=change-me-to-a-strong-password
-DATABASE_URL=file:/app/prisma/data/dev.db
-```
-
-### 启动
-
-```bash
-docker compose up -d
-docker compose ps          # 等待 healthcheck 变为 healthy
-```
-
-### 运维命令
-
-```bash
-docker compose logs -f debate-timer
-docker compose down
-docker compose up -d --build
-docker compose run --rm ops npx prisma migrate status
-```
-
-### 数据持久化
-
-SQLite 数据写入命名 volume `debate-data`，容器内路径为 `/app/prisma/data/dev.db`，
-与 `DATABASE_URL` 默认值一致。容器以非 root 用户 `node` 运行。
-
-备份示例：
-
-```bash
-docker run --rm -v debate-timer_debate-data:/data -v "$PWD":/backup alpine \
-  cp /data/dev.db /backup/dev.db.backup
-```
-
-> volume 实际名称以 `docker volume ls` 为准（通常为 `<项目目录名>_debate-data`）。
-
----
-
-## 6. 已有数据库基线化
+## 5. 已有数据库基线化
 
 已有生产库由旧版 `db push` 创建，没有 `_prisma_migrations` 记录。
 直接执行 `migrate deploy` 会报 `P3005: The database schema is not empty`。
@@ -219,7 +158,7 @@ npx prisma migrate status
 
 ---
 
-## 7. 回滚方案
+## 6. 回滚方案
 
 ### 迁移失败且数据库尚未修改
 
@@ -238,11 +177,11 @@ SQLite 不支持完整的迁移自动回滚，恢复备份是唯一可靠路径�
 
 ---
 
-## 8. 常见问题
+## 7. 常见问题
 
 ### Q1：`prisma migrate deploy` 报 P3005
 
-见 [已有数据库基线化](#6-已有数据库基线化)。
+见 [已有数据库基线化](#5-已有数据库基线化)。
 
 ### Q2：启动时报找不到 `server/index.mjs`
 
@@ -252,7 +191,7 @@ npm run build
 NITRO_OUTPUT_DIR=./.build/output npm run start
 ```
 
-Docker/CI 构建需设置 `BUILD_IN_PLACE=true`。
+CI 构建需设置 `BUILD_IN_PLACE=true`。
 
 ### Q3：seed 提示生产环境必须设置 `ADMIN_PASSWORD`
 

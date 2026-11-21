@@ -58,7 +58,7 @@ export function resolveBuildOutputDir(options = {}) {
   }
 
   // Windows 本地历史行为：产物写到临时目录，规避 WorkBuddy 的批量删除拦截。
-  // Linux/CI/Docker 使用标准 .output，避免运行时依赖 /tmp。
+  // Linux/CI 使用标准 .output，避免运行时依赖 /tmp。
   if (platform === 'win32') return tempOutputDir()
 
   return join(root, '.output')

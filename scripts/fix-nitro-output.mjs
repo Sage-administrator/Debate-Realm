@@ -9,7 +9,7 @@
 //      路径加载，Nitro 抓不到）。不补 -> 启动报 Cannot find module '@libsql/<platform>'。
 //   2. Nitro 在 ESM import hoisting 阶段用 `file:///_entry.js`（Windows 上缺盘符）作为
 //      _importMeta_ 的 fallback，导致启动时 file:///_entry.js 找不到文件。补为真实绝对路径。
-//      Linux/Docker 不受影响（file:/// 已是合法根路径），自动跳过。
+//      Linux 不受影响（file:/// 已是合法根路径），自动跳过。
 //
 // 幂等：原生模块始终覆盖（保证版本一致），缺源则 warn 跳过；_entry.js 仅在匹配到字面量时替换。
 
