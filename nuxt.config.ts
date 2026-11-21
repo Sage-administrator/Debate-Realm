@@ -1,21 +1,18 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-import os from 'node:os'
 import { join } from 'node:path'
+import { resolveBuildOutputDir } from './scripts/lib/resolve-output-dir.js'
 
 // 仅用于 Nitro 生产产物（.output）的落盘目录。
-// WorkBuddy 的安全删除 shim 对 os.tmpdir() 下的批量删除放行（直连原生 fs），
-// 因此 `npm run build` 清理旧 .output 时不再被 SAFE_DELETE 拦截。
+// 统一由 scripts/lib/resolve-output-dir.js 解析，构建、修复、启动、冒烟共用同一套优先级：
+//   NITRO_OUTPUT_DIR → BUILD_IN_PLACE=.build → Windows 临时目录 → 项目 .output
 //
-// BUILD_IN_PLACE=true 时（Docker 容器等无 WorkBuddy 环境），产物留在项目内 .build/，
-// 避免 /tmp 迂回和启动路径依赖问题。不影响开发/生产 Windows 环境的现有行为。
+// WorkBuddy 的安全删除 shim 对 os.tmpdir() 下的批量删除放行（直连原生 fs），
+// 因此 Windows 本地 `npm run build` 清理旧 .output 时不再被 SAFE_DELETE 拦截。
 //
 // 注意：buildDir（.nuxt）与 vite 的 cacheDir **故意保留在项目内**，不使用此目录。
 // 原因是项目在 D 盘而 os.tmpdir() 在 C 盘，跨盘会让 @nuxt/kit 把绝对路径传给 ignore 库，
 // 在 Vite 7 下抛出 "path should be a path.relative()d string" 并导致段错误。
-const buildRoot =
-  process.env.BUILD_IN_PLACE === 'true'
-    ? join(process.cwd(), '.build')
-    : join(os.tmpdir(), 'debate-timer-build')
+const buildOutputDir = resolveBuildOutputDir()
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -223,9 +220,9 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    // 构建产物 .output 迁到临时目录（与 buildDir 同理，规避清理拦截）
-    // 仅在 production 构建时使用临时目录；dev 模式用默认输出，避免 dev server 从临时目录解析模块失败
-    output: process.env.NODE_ENV === 'production' ? { dir: join(buildRoot, 'output') } : {},
+    // 构建产物目录由 resolveBuildOutputDir() 统一决定
+    // 仅在 production 构建时改写；dev 模式用默认输出，避免 dev server 从临时目录解析模块失败
+    output: process.env.NODE_ENV === 'production' ? { dir: buildOutputDir } : {},
     experimental: {
       openAPI: true,
       websocket: true,

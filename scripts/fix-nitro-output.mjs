@@ -23,33 +23,16 @@ import {
   statSync,
 } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import os from 'node:os'
+import { pathToFileURL, fileURLToPath } from 'node:url'
+import { resolveBuildOutputDir, resolveOutputDir } from './lib/resolve-output-dir.js'
 
-const cwd = process.cwd()
+const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 
-// 与 nuxt.config.ts 的 buildRoot 一致：
-//   BUILD_IN_PLACE=true → 项目内 .build/ 目录
-//   否则 → 系统临时目录（Windows WorkBuddy 兼容）
-const buildRoot =
-  process.env.BUILD_IN_PLACE === 'true'
-    ? join(cwd, '.build')
-    : join(os.tmpdir(), 'debate-timer-build')
-const prodOutput = join(buildRoot, 'output')
-const projOutput = join(cwd, '.output')
-
-// 与 start.mjs 保持同一套目录探测逻辑：优先 production 输出，回退项目根 .output
-function pickOutputDir() {
-  if (existsSync(join(prodOutput, 'server', 'index.mjs'))) return prodOutput
-  if (existsSync(join(projOutput, 'server', 'index.mjs'))) return projOutput
-  if (existsSync(join(prodOutput, 'server'))) return prodOutput
-  if (existsSync(join(projOutput, 'server'))) return projOutput
-  return prodOutput
-}
-
-const outputDir = pickOutputDir()
+// 与 nuxt.config.ts / start.mjs 共用同一套输出目录解析逻辑
+const buildOutputDir = resolveBuildOutputDir({ root: projectRoot })
+const outputDir = resolveOutputDir({ root: projectRoot }) ?? buildOutputDir
 const serverDir = join(outputDir, 'server')
-console.log(`[fix-nitro-output] 构建根目录: ${buildRoot}`)
+console.log(`[fix-nitro-output] 构建输出目录: ${buildOutputDir}`)
 console.log(`[fix-nitro-output] 目标输出目录: ${outputDir}`)
 
 if (!existsSync(serverDir)) {
@@ -68,7 +51,7 @@ if (process.platform === 'win32') {
   platformTarget = 'linux-x64-gnu'
 }
 
-const libsqlSrc = join(cwd, 'node_modules', '@libsql', platformTarget, 'index.node')
+const libsqlSrc = join(projectRoot, 'node_modules', '@libsql', platformTarget, 'index.node')
 const libsqlTargets = [
   join(serverDir, 'node_modules', '@libsql', platformTarget, 'index.node'),
   join(serverDir, 'node_modules', 'libsql', platformTarget, 'index.node'),
