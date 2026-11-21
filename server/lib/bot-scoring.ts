@@ -217,12 +217,19 @@ export async function recalculateRankings(
     b.scoreFor += match.scoreB
     b.scoreAgainst += match.scoreA
 
-    if (match.winner === 'teamA') {
+    // 兼容两种历史口径：
+    // - Bot 评分路径写入 'teamA' / 'teamB'
+    // - Web 赛果录入写入队伍名（前端 BracketView / schedule 依赖该口径）
+    // Phase 0 回归测试发现只认 'teamA'/'teamB' 会把 Web 录入的胜负算成平局（各 +1 分）。
+    const winnerIsA = match.winner === 'teamA' || (!!match.winner && match.winner === match.teamA)
+    const winnerIsB = match.winner === 'teamB' || (!!match.winner && match.winner === match.teamB)
+
+    if (winnerIsA) {
       a.wins++
       a.points += 3 // 胜 3 分
       b.losses++
       b.points += 0 // 负 0 分
-    } else if (match.winner === 'teamB') {
+    } else if (winnerIsB) {
       b.wins++
       b.points += 3
       a.losses++

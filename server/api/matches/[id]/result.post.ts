@@ -145,7 +145,9 @@ export default defineEventHandler(async (event) => {
     } else {
       // 非佩寄制：沿用原有逻辑
       const isGroupMatch = /^[A-H]组-/.test(match.round)
-      const isSwissMatch = /^第\d+轮$/.test(match.round)
+      // 仅 swiss 赛制才执行「整轮重配对」；单败/循环赛的 "第N轮" 同样匹配该正则，
+      // 若不按 format 收窄，会把单败首轮误判为瑞士制并跳过自动晋级（Phase 0 回归测试发现）。
+      const isSwissMatch = format === 'swiss' && /^第\d+轮$/.test(match.round)
 
       // 通用晋级尝试（支持单败/双败/佩寄制/小组淘汰赛的淘汰赛阶段）
       if (winner !== 'draw' && !isSwissMatch && format !== 'page_playoff') {
