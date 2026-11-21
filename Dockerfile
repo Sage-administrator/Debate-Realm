@@ -1,48 +1,64 @@
 # ─── Stage 1: 构建 ───────────────────────────────────────────
-    FROM node:22-alpine AS build
+# 构建产物写入项目内 .build/output（BUILD_IN_PLACE=true），
+# 由 scripts/lib/resolve-output-dir.js 统一解析，避免依赖 /tmp。
+FROM node:22-alpine AS build
 
-    WORKDIR /app
+WORKDIR /app
 
-    # 缓存依赖层：先复制 package.json 和 lockfile
-    COPY package.json package-lock.json ./
-    # --ignore-scripts: 此时源码尚未复制，postinstall 里的 prisma generate 无法运行
-    # （Prisma 客户端在下方第 21 行源码就绪后显式生成）
-    RUN npm ci --ignore-scripts
+# 缓存依赖层：先复制 package.json 和 lockfile
+COPY package.json package-lock.json ./
+# --ignore-scripts: 此时源码尚未复制，postinstall 里的 prisma generate 无法运行；
+# Prisma Client 在源码就绪后显式生成。
+RUN npm ci --ignore-scripts
 
-    # 辅助工具（fix-nitro-output.mjs 依赖）
-    COPY scripts/fix-nitro-output.mjs ./scripts/
-    COPY prisma/schema.prisma ./prisma/schema.prisma
-    COPY shared ./shared
+# 复制全部源码（.dockerignore 已排除 node_modules/.env/*.db）
+COPY . .
 
-    # 复制全部源码
-    COPY . .
+ENV BUILD_IN_PLACE=true
+ENV NODE_ENV=production
+RUN npx prisma generate
+RUN npm run build
+RUN node scripts/fix-nitro-output.mjs
 
-    # 生产构建：产物写入项目内 .build/ 目录，避免 /tmp 迂回
-    ENV BUILD_IN_PLACE=true
-    ENV NODE_ENV=production
-    RUN npx prisma generate
-    RUN npm run build
-    RUN node scripts/fix-nitro-output.mjs
+# ─── Stage 2: 运维工具（迁移 / seed） ────────────────────────
+# 复用构建阶段的完整依赖（含 prisma CLI 与 tsx），供 `docker compose run --rm ops ...` 使用。
+FROM build AS ops
 
-    # ─── Stage 2: 运行时 ───────────────────────────────────────
-    FROM node:22-alpine AS runtime
+# 以非 root 用户执行迁移/seed，保证命名 volume 中的数据库文件运行时仍可被 node 用户写入
+RUN mkdir -p /app/prisma/data && chown -R node:node /app/prisma/data
+USER node
 
-    WORKDIR /app
+# 默认执行迁移；seed 请显式覆盖命令：
+#   docker compose run --rm ops npx prisma db seed
+CMD ["npx", "prisma", "migrate", "deploy"]
 
-    # 仅复制运行时必需的产物
-    COPY --from=build /app/.build/output ./.output
-    COPY --from=build /app/start.mjs ./
+# ─── Stage 3: 运行时 ─────────────────────────────────────────
+FROM node:22-alpine AS runtime
 
-    # 原生模块（libSQL）—— fix-nitro-output 会复制进 .output，但保险起见直接挂
-    # 在生产环境建议改用 PostgreSQL 以消除此依赖
-    COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
+WORKDIR /app
 
-    # 健康检查所用端口
-    EXPOSE 3000
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV NITRO_PORT=3000
+ENV DATABASE_URL=file:/app/prisma/data/dev.db
 
-    # SQLite 数据持久化卷
-    VOLUME ["/app/prisma/data"]
+# Nitro 产物已包含运行所需 node_modules，无需复制根目录依赖。
+COPY --from=build /app/.build/output ./.output
+COPY --from=build /app/start.mjs ./start.mjs
+COPY --from=build /app/scripts/lib ./scripts/lib
+# 迁移文件与 Schema 随镜像分发；迁移由 ops 阶段显式执行，不在启动时隐式改表。
+COPY --from=build /app/prisma ./prisma
 
-    # 生产启动
-    ENV NODE_ENV=production
-    CMD ["node", "start.mjs"]
+# SQLite 数据目录：命名 volume 首次挂载时会继承该目录的属主
+RUN mkdir -p /app/prisma/data && chown -R node:node /app/prisma/data
+
+EXPOSE 3000
+
+VOLUME ["/app/prisma/data"]
+
+USER node
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1
+
+CMD ["node", "start.mjs"]
