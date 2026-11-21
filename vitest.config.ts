@@ -11,17 +11,29 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    // 桥接 Nuxt 自动导入到 node 测试环境（见 tests/setup/auto-imports.ts）
-    setupFiles: ['./tests/setup/auto-imports.ts'],
+    // 每个测试文件运行前：准备独立临时 SQLite，并桥接 Nuxt/Nitro 自动导入
+    globalSetup: ['./tests/setup/global-setup.ts'],
+    setupFiles: [
+      './tests/setup/test-db.ts',
+      './tests/setup/auto-imports.ts',
+      './tests/setup/server-bridge.ts',
+    ],
     include: ['tests/**/*.test.ts'],
-    exclude: ['node_modules', '.output', '.nuxt'],
+    exclude: ['node_modules', '.output', '.build', '.nuxt'],
     // 测试超时时间（某些集成测试可能需要更长时间）
     testTimeout: 10000,
-    // 覆盖率配置（需先安装 npm i -D @vitest/coverage-v8，然后运行 npm run test:coverage）
-    // coverage: {
-    //   provider: 'v8',
-    //   reporter: ['text', 'text-summary', 'lcov'],
-    //   include: ['server/utils/**', 'app/utils/**', 'shared/schemas/**', 'app/stores/**'],
-    // },
+    // 覆盖率（Phase 0 基线）：npm run test:coverage
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'text-summary', 'lcov'],
+      include: [
+        'server/utils/**',
+        'server/lib/bot-scoring.ts',
+        'app/utils/**',
+        'shared/schemas/**',
+        'app/stores/**',
+      ],
+      exclude: ['server/lib/generated/**'],
+    },
   },
 })

@@ -4,6 +4,7 @@ node_modules
 .nitro
 .cache
 dist
+coverage
 .data
 public/uploads
 *.db
