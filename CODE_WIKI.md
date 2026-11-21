@@ -505,25 +505,27 @@ QuestionnairePreview ← topic-votes.vue（投票问卷预览）
 
 ```bash
 # 1. 安装依赖
-npm install
+npm ci
 
 # 2. 生成 Prisma Client（输出到 server/lib/generated）
 npx prisma generate
 
-# 3. 应用数据库 Schema（开发环境直接 push）
-npx prisma db push
+# 3. 应用数据库迁移（生产/干净克隆使用 migrate deploy）
+npm run db:migrate:deploy
 
-# 4. （可选）写入种子数据（初始账号）
-npx tsx server/db/seed.ts
+# 4. 写入种子数据（可重复执行）
+npm run db:seed
 ```
 
 ### 6.3 环境变量（`.env`）
 
 | 变量                     | 说明                              | 示例                            |
 | ------------------------ | --------------------------------- | ------------------------------- |
-| `DATABASE_URL`           | 数据库文件路径                    | `file:./dev.db`                 |
+| `DATABASE_URL`           | 数据库文件路径                    | `file:./prisma/dev.db`          |
 | `JWT_SECRET`             | JWT 签名密钥（生产环境 ≥32 字符） | `your-production-secret-key`    |
 | `INTERNAL_API_KEY`       | 内部接口鉴权密钥                  | 生产环境必填                    |
+| `ADMIN_USERNAME`         | seed 管理员用户名                 | 默认 `system-admin`             |
+| `ADMIN_PASSWORD`         | seed 管理员密码                   | 生产环境必填（≥8 位）           |
 | `BOT_SANDBOX`            | Bot 沙箱/正式环境切换             | `true`（开发）/ `false`（生产） |
 | `BOT_AUTO_RESTART`       | 服务启动时是否自动拉起 Bot        | `false` 禁用，默认启用          |
 | `BOT_RESYNC_INTERVAL_MS` | Bot 保活巡检间隔                  | 默认 5 分钟                     |
@@ -533,7 +535,8 @@ npx tsx server/db/seed.ts
 | 命令                            | 作用                                                        |
 | ------------------------------- | ----------------------------------------------------------- |
 | `npm run dev`                   | 启动开发服务器（默认端口 3000，访问 http://localhost:3000） |
-| `npm run build`                 | 生产构建（输出 `.output/`）                                 |
+| `npm run build`                 | 生产构建（Windows 临时目录 / Linux `.output`）              |
+| `npm run start`                 | 修复产物并启动生产服务                                      |
 | `npm run preview`               | 本地预览生产构建                                            |
 | `node .output/server/index.mjs` | 直接启动生产服务（可用 PM2 托管）                           |
 | `npx prisma studio`             | 数据库可视化 GUI                                            |
@@ -542,11 +545,12 @@ npx tsx server/db/seed.ts
 
 ### 6.5 默认账号（种子数据）
 
-| 角色       | 用户名 | 密码     |
-| ---------- | ------ | -------- |
-| 系统管理员 | admin  | admin123 |
+| 环境 | 用户名                 | 密码                           |
+| ---- | ---------------------- | ------------------------------ |
+| 开发 | `system-admin`（默认） | `admin123`（未设置环境变量时） |
+| 生产 | `ADMIN_USERNAME`       | `ADMIN_PASSWORD`（至少 8 位）  |
 
-> `seed.ts` 仅创建 `system_admin` 角色，其他角色通过管理员后台创建。
+> `seed.ts` 仅创建 `system_admin` 角色，其他角色通过管理员后台创建；生产环境拒绝默认密码。
 
 ### 6.6 常见问题排查
 
