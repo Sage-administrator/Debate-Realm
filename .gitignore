@@ -5,6 +5,7 @@
 .nitro
 .cache
 dist
+coverage
 
 # ============ Prisma 生成客户端 ============
 # 由 `prisma generate` 产出（约 5.8 万行），已在 package.json 的 postinstall 中自动生成。
@@ -68,6 +69,7 @@ Thumbs.db
 .codebuddy/*
 !.codebuddy/skills/
 .codebuddy/skills/*.zip
+.codebuddy/skills/debate-timer-sop/
 .workbuddy/
 
 # ============ 设计文档归档 ============

@@ -137,6 +137,23 @@ describe('单计时器控制', () => {
     expect((s.stageStates[1] as any).isPaused).toBe(false)
   })
 
+  it('暂停后再次 startTimer 从冻结剩余秒继续（暂停期间不消耗时间）', () => {
+    const s = useDebateStore()
+    s.setStages([makeStage({ id: 1, type: 'single_speech', duration: 35 })])
+    s.startTimer()
+    vi.advanceTimersByTime(3000) // 剩余 32
+    s.pauseTimer()
+    vi.advanceTimersByTime(20000) // 暂停期间墙钟推进，但不应扣时
+    s.startTimer()
+    const st = s.stageStates[1] as any
+    expect(st.timeRemaining).toBe(32)
+    expect(st.endAt).toBe(T0 + 23000 + 32000) // 从「继续」时刻重新锚定
+    expect(st.isRunning).toBe(true)
+    expect(st.isPaused).toBe(false)
+    vi.advanceTimersByTime(1000)
+    expect((s.stageStates[1] as any).timeRemaining).toBe(31)
+  })
+
   it('setCustomTime 直接改写剩余秒并停止', () => {
     const s = useDebateStore()
     s.setStages([makeStage({ id: 1, type: 'single_speech', duration: 35 })])

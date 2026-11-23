@@ -2,6 +2,9 @@
 
 > 本文档定义了 AI Agent 与 DebateTimer V3 项目协作时必须遵循的全部工程规范。
 > Agent 在开始任何代码修改前，应首先阅读并遵循本文档。
+>
+> ⚠️ **阶段路线与范围约束以根目录 [`AGENTS.md`](../AGENTS.md) 和 [`docs/REFACTOR_ROADMAP.md`](./REFACTOR_ROADMAP.md) 为准。**
+> 本文档是通用工程 SOP；当两者冲突时，按 `AGENTS.md` 的文档优先级执行。
 
 ---
 
@@ -304,4 +307,4 @@ git log --oneline
 
 ---
 
-_本文档随项目演进持续更新。最后一次更新：2026-08-08_
+_本文档随项目演进持续更新。最后一次更新：2026-11-21_

@@ -136,6 +136,8 @@ npm run dev
 
 - 部署说明：[DEPLOYMENT.md](file:///d:/Code/DebateTimer/DebateTimerV3/DEPLOYMENT.md)
 - 代码 Wiki：[CODE_WIKI.md](file:///d:/Code/DebateTimer/DebateTimerV3/CODE_WIKI.md)
+- 稳定化与局部重写路线：[docs/REFACTOR_ROADMAP.md](docs/REFACTOR_ROADMAP.md)
+- Agent 执行约束：[AGENTS.md](AGENTS.md)
 - Bot 内部 API 文档：[reference/BOT/内部API文档.md](file:///d:/Code/DebateTimer/DebateTimerV3/reference/BOT/内部API文档.md)
 
 ## 🔒 安全说明
