@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════════
 import { prisma } from '../../../lib/prisma'
 import { canReadTournament } from '../../../utils/tournament-auth'
-import { getUserFromEvent } from '../../../utils/auth'
+import { getUserFromEventWithSession } from '../../../utils/auth'
 import type { JWTPayload } from '../../../utils/auth'
 
 export default defineEventHandler(async (event) => {
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     if (!tournament.isPublic) {
       let user: JWTPayload | null = null
       try {
-        user = getUserFromEvent(event)
+        user = await getUserFromEventWithSession(event, prisma)
       } catch {
         // 未登录用户访问非公开赛事，返回 404 避免暴露赛事存在
         throw createError({ statusCode: 404, message: '赛事不存在' })

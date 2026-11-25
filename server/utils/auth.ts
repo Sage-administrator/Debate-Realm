@@ -10,8 +10,10 @@ export type { JWTPayload }
 // 被踢下线的标准错误信息
 export const KICKED_MESSAGE = '您的账号已在其他设备登录，请重新登录'
 
-// Cookie 名称（与登录接口和前端保持一致）
-const TOKEN_COOKIE = 'auth_token'
+// Cookie 名称与有效期（登录、确认登录、注销、前端 useAuthCookie 共用）
+export const TOKEN_COOKIE = 'auth_token'
+export const USER_COOKIE = 'auth_user'
+export const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 7 // 7天
 
 /**
  * 从请求事件中提取 token
@@ -91,11 +93,15 @@ export async function getUserFromEventWithSession(
 }
 
 /**
- * requireRole — 角色断言
- * 优先使用 event.context.user（中间件注入），否则走 getUserFromEvent 提取 token。
+ * requireRole — 角色断言（带 tokenVersion 会话校验）
+ * 使用 getUserFromEventWithSession 保证被踢下线/已注销的旧令牌不能继续调用管理接口。
+ * 注意：本函数为异步，调用方必须 await。
  */
-export function requireRole(event: H3Event<EventHandlerRequest>, ...roles: string[]): JWTPayload {
-  const user = (event.context.user as JWTPayload | undefined) ?? getUserFromEvent(event)
+export async function requireRole(
+  event: H3Event<EventHandlerRequest>,
+  ...roles: string[]
+): Promise<JWTPayload> {
+  const user = await getUserFromEventWithSession(event, prisma)
 
   if (!roles.includes(user.role)) {
     throw createError({ statusCode: 403, message: '权限不足' })

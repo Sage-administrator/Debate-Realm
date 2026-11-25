@@ -41,19 +41,38 @@ export function formatDeviceInfo(userAgent: string | null | undefined): string {
 }
 
 /**
- * 从 H3 请求事件中获取客户端 IP 地址
- * 优先读取 X-Forwarded-For，然后 X-Real-IP，最后默认 127.0.0.1
+ * 是否信任反向代理提供的 X-Forwarded-For / X-Real-IP。
+ * 默认关闭：直连时客户端可伪造这些头，不能作为安全边界。
+ * 部署在 Nginx/CDN 之后时设置 TRUST_PROXY=true。
+ */
+export function isTrustProxyEnabled(): boolean {
+  const value = (process.env.TRUST_PROXY || '').trim().toLowerCase()
+  return value === '1' || value === 'true' || value === 'yes'
+}
+
+/**
+ * 从 H3 请求事件中获取客户端 IP 地址。
+ * - TRUST_PROXY=true：优先 X-Forwarded-For（最左值）→ X-Real-IP；
+ * - 否则使用 socket 地址（或 Nitro 注入的 clientAddress），忽略可伪造的转发头；
+ * - 无法获取时回退 127.0.0.1。
  */
 export function getClientIp(event: H3Event<EventHandlerRequest>): string {
-  const xForwardedFor = getHeader(event, 'x-forwarded-for')
-  if (xForwardedFor) {
-    return xForwardedFor.split(',')[0]!.trim()
+  if (isTrustProxyEnabled()) {
+    const xForwardedFor = getHeader(event, 'x-forwarded-for')
+    if (xForwardedFor) {
+      return xForwardedFor.split(',')[0]!.trim()
+    }
+    const xRealIp = getHeader(event, 'x-real-ip')
+    if (xRealIp) {
+      return xRealIp
+    }
   }
-  const xRealIp = getHeader(event, 'x-real-ip')
-  if (xRealIp) {
-    return xRealIp
-  }
-  return '127.0.0.1'
+
+  const clientAddress = (event.context as { clientAddress?: string }).clientAddress
+  if (clientAddress) return clientAddress
+
+  const socketAddress = event.node?.req?.socket?.remoteAddress
+  return socketAddress || '127.0.0.1'
 }
 
 /**

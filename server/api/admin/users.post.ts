@@ -5,7 +5,7 @@ import { requireRole } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
   try {
-    requireRole(event, 'system_admin')
+    await requireRole(event, 'system_admin')
 
     const { username, password, role, mode, teamId } = await readBody<{
       username: string

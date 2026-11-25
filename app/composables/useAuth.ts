@@ -14,7 +14,13 @@ export function useAuth() {
   const api = useApi()
   const store = useAuthStore()
 
-  function logout() {
+  async function logout() {
+    // 先让服务端失效会话与令牌，再清理本地状态；网络异常时仍保证本地退出。
+    try {
+      await api.auth.logout()
+    } catch {
+      // 令牌已失效或网络不可用时忽略，本地退出优先
+    }
     store.clearAuth()
     if (import.meta.client) navigateTo('/login')
   }

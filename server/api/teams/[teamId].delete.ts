@@ -3,7 +3,7 @@ import { requireRole } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
   try {
-    requireRole(event, 'system_admin')
+    await requireRole(event, 'system_admin')
     const id = getRouterParam(event, 'teamId')!
 
     const team = await prisma.team.findUnique({ where: { id } })
