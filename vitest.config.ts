@@ -25,7 +25,7 @@ export default defineConfig({
     // 覆盖率（Phase 0 基线）：npm run test:coverage
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'text-summary', 'lcov'],
+      reporter: ['text', 'text-summary', 'lcov', 'json-summary'],
       include: [
         'server/utils/**',
         'server/lib/bot-scoring.ts',
