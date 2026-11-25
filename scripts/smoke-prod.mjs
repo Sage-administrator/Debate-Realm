@@ -78,10 +78,12 @@ async function main() {
   console.log(`[smoke] 目标地址: ${baseUrl}`)
 
   // 与应用启动脚本一致的构建后修复（幂等）
+  // 必须复用 resolverEnv：SMOKE_OUTPUT_DIR 已折算成 NITRO_OUTPUT_DIR，
+  // 否则修复脚本会去修默认目录，自定义目录仍缺 @libsql 原生模块。
   const fix = spawnSync(process.execPath, [join(projectRoot, 'scripts', 'fix-nitro-output.mjs')], {
     cwd: projectRoot,
     stdio: 'inherit',
-    env: process.env,
+    env: resolverEnv,
   })
   if (fix.status !== 0) {
     fail(`fix-nitro-output.mjs 执行失败（exit ${fix.status}）`)

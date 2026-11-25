@@ -1,7 +1,8 @@
 // 生产启动入口：定位 Nitro 产物并拉起 server/index.mjs。
 //
 // 输出目录由 scripts/lib/resolve-output-dir.js 统一解析，禁止写死 os.tmpdir()：
-//   NITRO_OUTPUT_DIR → BUILD_IN_PLACE=.build/output → 项目 .output → Windows 临时目录
+//   NITRO_OUTPUT_DIR → BUILD_IN_PLACE=.build/output → Windows 临时目录 → 项目 .output
+// 该顺序与构建阶段完全一致，避免「构建到临时目录、启动却读到旧 .output」。
 //
 // 找不到入口时输出可操作提示并以非 0 退出，避免静默失败。
 import { spawn } from 'node:child_process'

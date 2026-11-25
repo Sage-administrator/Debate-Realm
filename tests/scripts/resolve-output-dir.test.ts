@@ -106,6 +106,18 @@ describe('resolveOutputDir', () => {
     ).toBe(tempDir)
   })
 
+  it('Windows 本地临时目录产物优先于残留 .output（与构建顺序一致）', () => {
+    const tempDir = join(os.tmpdir(), 'debate-timer-build', 'output')
+    expect(
+      resolveOutputDir({
+        root,
+        env: {},
+        platform: 'win32',
+        exists: existsIn([tempDir, join(root, '.output')]),
+      }),
+    ).toBe(tempDir)
+  })
+
   it('Linux 不回退临时目录', () => {
     const tempDir = join(os.tmpdir(), 'debate-timer-build', 'output')
     expect(

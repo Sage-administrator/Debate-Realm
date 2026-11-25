@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "smoke:prod": "node scripts/smoke-prod.mjs",
+    "smoke:artifact": "node scripts/smoke-artifact.mjs",
     "postinstall": "prisma generate && nuxt prepare",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
