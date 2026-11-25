@@ -7,6 +7,8 @@
 > 2. `docs/REFACTOR_ROADMAP.md`（阶段路线与 Gate）
 > 3. `docs/AGENT_PROMPT.md`（通用工程 SOP）
 > 4. 与本次任务相关的源码、测试与文档
+>
+> 未经用户允许，不得提交更改。每次允许仅生效一次。
 
 ---
 
