@@ -12,6 +12,8 @@ export interface TestEventOptions {
   headers?: Record<string, string>
   /** 请求体：存在时按 application/json 序列化 */
   body?: unknown
+  /** multipart/form-data 请求体（用于上传接口测试） */
+  formData?: FormData
   /** 直接注入 event.context.user（模拟 auth 中间件已认证） */
   user?: Record<string, unknown>
 }
@@ -27,6 +29,10 @@ export function createTestEvent(options: TestEventOptions = {}): TestEvent {
   for (const [key, value] of Object.entries(options.headers ?? {})) {
     headers[key.toLowerCase()] = value
   }
+
+  const webRequest = options.formData
+    ? new Request('http://localhost/', { method: 'POST', body: options.formData })
+    : undefined
 
   const hasBody = options.body !== undefined
   const rawBody = hasBody ? Buffer.from(JSON.stringify(options.body)) : undefined
@@ -71,13 +77,15 @@ export function createTestEvent(options: TestEventOptions = {}): TestEvent {
   const event = {
     path: `/${query}`,
     // h3 v1 的 isMethod() 直接读取 event.method（而不是 node.req.method），两者都要设置
-    method: hasBody ? 'POST' : 'GET',
+    method: hasBody || webRequest ? 'POST' : 'GET',
     context: {
       params: options.params ?? {},
       ...(options.user ? { user: options.user } : {}),
     },
     // h3 v1.15 优先读取 _requestBody，避免在测试里依赖真实网络流
     ...(rawBody ? { _requestBody: rawBody } : {}),
+    // readFormData 通过 event.web.request 读取标准 Web Request
+    ...(webRequest ? { web: { request: webRequest }, headers: webRequest.headers } : {}),
     node: { req, res },
   } as unknown as H3Event
 

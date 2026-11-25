@@ -246,8 +246,14 @@ export default defineNuxtConfig({
       '/*.ico': { headers: { 'cache-control': 'max-age=31536000, immutable' } },
       // MP3 音频缓存一年
       '/*.mp3': { headers: { 'cache-control': 'max-age=31536000, immutable' } },
-      // 上传的图片缓存
-      '/uploads/**': { headers: { 'cache-control': 'max-age=86400' } },
+      // 上传文件：禁止 MIME 嗅探，限制可执行内容（Phase 2 上传加固）
+      '/uploads/**': {
+        headers: {
+          'cache-control': 'max-age=86400',
+          'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; img-src 'self'; media-src 'self'",
+        },
+      },
       // 首页和静态页面可缓存 5 分钟
       '/': { headers: { 'cache-control': 'max-age=300' } },
       '/login': { headers: { 'cache-control': 'max-age=300' } },
