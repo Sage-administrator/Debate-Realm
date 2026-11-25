@@ -29,18 +29,32 @@
 
 环境变量参考 [`.env.example`](./.env.example)：
 
-| 变量               | 必填     | 说明                                            |
-| ------------------ | -------- | ----------------------------------------------- |
-| `JWT_SECRET`       | 生产必填 | 至少 32 字符随机字符串                          |
-| `INTERNAL_API_KEY` | 生产必填 | 内部计时器 / Bot 调用密钥                       |
-| `DATABASE_URL`     | 可选     | 默认 `file:./prisma/dev.db`                     |
-| `ADMIN_USERNAME`   | 可选     | seed 创建的管理员用户名，默认 `system-admin`    |
-| `ADMIN_PASSWORD`   | 生产必填 | seed 管理员密码，至少 8 位，禁止使用 `admin123` |
-| `BUILD_IN_PLACE`   | 可选     | `true` 时构建产物写入项目内 `.build/output`     |
-| `NITRO_OUTPUT_DIR` | 可选     | 显式指定构建输出目录，优先级最高                |
+| 变量               | 必填     | 说明                                                 |
+| ------------------ | -------- | ---------------------------------------------------- |
+| `JWT_SECRET`       | 生产必填 | 至少 32 字符随机字符串                               |
+| `INTERNAL_API_KEY` | 生产必填 | 内部计时器 / Bot 调用密钥                            |
+| `DATABASE_URL`     | 可选     | 默认 `file:./prisma/dev.db`                          |
+| `ADMIN_USERNAME`   | 可选     | seed 创建的管理员用户名，默认 `system-admin`         |
+| `ADMIN_PASSWORD`   | 生产必填 | seed 管理员密码，至少 8 位，禁止使用 `admin123`      |
+| `BUILD_IN_PLACE`   | 可选     | `true` 时构建产物写入项目内 `.build/output`          |
+| `NITRO_OUTPUT_DIR` | 可选     | 显式指定构建输出目录，优先级最高                     |
+| `TRUST_PROXY`      | 可选     | 仅受信反向代理后设为 `true`；默认关闭                |
+| `UPLOAD_DIR`       | 可选     | 上传根目录，默认 `public/uploads`，需映射 `/uploads` |
 
 > 构建、修复、启动、冒烟共用 `scripts/lib/resolve-output-dir.js` 的解析逻辑：
 > `NITRO_OUTPUT_DIR` → `BUILD_IN_PLACE=.build/output` → Windows 本地临时目录 → 项目 `.output`。
+
+### 1.1 反向代理与客户端 IP
+
+- 直连部署保持 `TRUST_PROXY=false`：`X-Forwarded-For` / `X-Real-IP` 可被客户端伪造，不能作为限流与审计依据。
+- 应用部署在 Nginx / CDN 之后时设置 `TRUST_PROXY=true`，并确保代理覆盖（而非追加）客户端传入的转发头。
+- 登录、公开报名、辩题投票均按客户端 IP 做基础限流；限流为单实例内存实现，多实例部署需在 Phase 5 评估共享存储。
+
+### 1.2 上传目录与静态访问
+
+- 默认上传到 `<项目>/public/uploads`，对外路径为 `/uploads/**`。
+- 自定义 `UPLOAD_DIR` 时，必须由反向代理把 `/uploads/` 映射到该目录，否则上传成功但无法访问。
+- 仅允许 PNG/JPEG/GIF/WEBP 与 MP3/WAV/OGG/WEBM；SVG/HTML 会被拒绝；文件名由服务端生成。
 
 ---
 
