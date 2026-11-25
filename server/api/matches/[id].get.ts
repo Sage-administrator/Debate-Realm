@@ -1,8 +1,11 @@
 import { prisma } from '../../lib/prisma'
+import { getUserFromEventWithSession } from '../../utils/auth'
+import { canReadTournament } from '../../utils/tournament-auth'
 
 export default defineEventHandler(async (event) => {
   try {
     const id = getRouterParam(event, 'id')!
+    const user = await getUserFromEventWithSession(event, prisma)
 
     const match = await prisma.match.findUnique({
       where: { id },
@@ -15,6 +18,17 @@ export default defineEventHandler(async (event) => {
     })
 
     if (!match) throw createError({ statusCode: 404, message: '场次不存在' })
+
+    // 访问范围：system_admin / 赛事所属团队成员 / 独立赛事所有者 / 本场分配人员
+    const isSystemAdmin = user.role === 'system_admin'
+    const canReadByTournament = !!match.tournament && canReadTournament(user, match.tournament)
+    const canReadByStandalone =
+      !!match.standaloneMatch && match.standaloneMatch.userId === user.userId
+    const isAssigned = match.assignedMembers.some((am) => am.member.userId === user.userId)
+
+    if (!isSystemAdmin && !canReadByTournament && !canReadByStandalone && !isAssigned) {
+      throw createError({ statusCode: 403, message: '无权限查看此场次' })
+    }
 
     return {
       id: match.id,
@@ -39,8 +53,9 @@ export default defineEventHandler(async (event) => {
         username: am.member.user.username,
       })),
     }
-  } catch (error: any) {
-    if (error.statusCode) throw error
+  } catch (error) {
+    const err = error as { statusCode?: number }
+    if (err.statusCode) throw error
     console.error('Get match error:', error)
     throw createError({ statusCode: 500, message: '获取场次详情失败' })
   }

@@ -1,8 +1,10 @@
 import { prisma } from '../../../lib/prisma'
+import { requireTeamReader, canSeeUserContact } from '../../../utils/team-auth'
 
 export default defineEventHandler(async (event) => {
   try {
     const id = getRouterParam(event, 'teamId')!
+    const currentUser = await requireTeamReader(event, prisma, id)
 
     const members = await prisma.teamMember.findMany({
       where: { teamId: id },
@@ -19,7 +21,8 @@ export default defineEventHandler(async (event) => {
       userId: m.userId,
       username: m.user.username,
       nickname: m.user.nickname,
-      email: m.user.email,
+      // 邮箱属于敏感字段：仅本人或 system_admin 可见
+      email: canSeeUserContact(currentUser, m.userId) ? m.user.email : null,
       avatar: m.user.avatar,
       role: m.user.role,
       assignedMatches: m.assignedMatches.map((am) => ({
@@ -28,8 +31,9 @@ export default defineEventHandler(async (event) => {
       })),
       createdAt: m.createdAt,
     }))
-  } catch (error: any) {
-    if (error.statusCode) throw error
+  } catch (error) {
+    const err = error as { statusCode?: number }
+    if (err.statusCode) throw error
     console.error('Get team members error:', error)
     throw createError({ statusCode: 500, message: '获取团队成员失败' })
   }
