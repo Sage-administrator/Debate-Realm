@@ -40,7 +40,7 @@
 | `NITRO_OUTPUT_DIR` | 可选     | 显式指定构建输出目录，优先级最高                |
 
 > 构建、修复、启动、冒烟共用 `scripts/lib/resolve-output-dir.js` 的解析逻辑：
-> `NITRO_OUTPUT_DIR` → `BUILD_IN_PLACE=.build/output` → 项目 `.output` → Windows 本地临时目录。
+> `NITRO_OUTPUT_DIR` → `BUILD_IN_PLACE=.build/output` → Windows 本地临时目录 → 项目 `.output`。
 
 ---
 
@@ -62,6 +62,17 @@ npm run start
 ```bash
 node scripts/smoke-prod.mjs
 ```
+
+离线 artifact 验证（不依赖 CI，发布前推荐）：
+
+```bash
+npm run smoke:artifact
+```
+
+脚本会以 `BUILD_IN_PLACE=true` 构建、补齐原生模块、打包为 `tar.gz` 并解包到临时目录，
+再在全新临时数据库上执行 `migrate deploy` + `db:seed`，最后从解包目录启动并断言
+`/`、只读 API 返回 200，且 seed 管理员可登录。可选环境变量：
+`ARTIFACT_SKIP_BUILD=1`（复用现有产物）、`ARTIFACT_KEEP=1`（保留临时目录）、`ARTIFACT_PORT`。
 
 ---
 
@@ -135,6 +146,12 @@ node scripts/smoke-prod.mjs
 
 脚本会启动构建产物、请求 `/` 与 `/api/tournaments/public.list`，断言 HTTP 200，
 并在退出时清理子进程。
+
+离线 artifact 验证（验证产物可打包、解包后独立启动，并覆盖新库迁移 + seed + 登录）：
+
+```bash
+npm run smoke:artifact
+```
 
 ---
 
