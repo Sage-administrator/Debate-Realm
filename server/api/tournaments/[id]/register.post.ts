@@ -5,10 +5,14 @@ import {
   recordRegistrationQuestionnaireSubmission,
   syncRegistrationQuestionnaire,
 } from '../../../utils/questionnaire'
+import { enforceIpRateLimit } from '../../../utils/rate-limit'
 
 // 赛事报名提交接口：同时支持个人报名与队伍报名
 export default defineEventHandler(async (event) => {
   try {
+    // 0. 基础限流：公开报名接口易被脚本刷单，按 IP 限制 10 次 / 10 分钟
+    enforceIpRateLimit(event, 'tournament-registration', { limit: 10, windowMs: 10 * 60 * 1000 })
+
     // 1. 解析路由参数中的赛事 ID
     const id = getRouterParam(event, 'id') as string
 

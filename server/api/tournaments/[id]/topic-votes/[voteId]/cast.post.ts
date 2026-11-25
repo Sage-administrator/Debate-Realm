@@ -12,6 +12,7 @@ import {
   recordTopicVoteQuestionnaireSubmission,
   syncTopicVoteQuestionnaire,
 } from '../../../../../utils/questionnaire'
+import { enforceIpRateLimit } from '../../../../../utils/rate-limit'
 
 // 提交投票接口：同时支持登录用户与公开投票
 // 投票者类型判定：
@@ -19,6 +20,9 @@ import {
 //   - 未登录用户：默认 public；若 allowedVoters 含 judge/debater 且用户自报身份，可使用对应类型
 export default defineEventHandler(async (event) => {
   try {
+    // 0. 基础限流：公开投票接口按 IP 限制 30 次 / 分钟
+    enforceIpRateLimit(event, 'topic-vote-cast', { limit: 30, windowMs: 60 * 1000 })
+
     const id = getRouterParam(event, 'id') as string
     const voteId = getRouterParam(event, 'voteId') as string
 
