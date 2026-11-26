@@ -1,5 +1,5 @@
 // POST /api/auth/confirm-login — 用户确认"继续登录"后：强制原设备下线，创建新会话
-import { readBody, getHeader, setCookie } from 'h3'
+import { readBody, getHeader, setCookie, setResponseHeader } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { generateToken, comparePassword } from '../../lib/jwt'
 import { formatDeviceInfo, getClientIp } from '../../utils/common'
@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
     const rateKey = `${getClientIp(event)}|${username.toLowerCase()}`
     const rate = checkRateLimit(LOGIN_RATE_SCOPE, rateKey, LOGIN_RATE_LIMIT)
     if (!rate.allowed) {
+      setResponseHeader(event, 'retry-after', rate.retryAfterSeconds)
       throw createError({
         statusCode: 429,
         message: `登录尝试过于频繁，请 ${rate.retryAfterSeconds} 秒后再试`,

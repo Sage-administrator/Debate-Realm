@@ -24,15 +24,42 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>()
 const MAX_BUCKETS = 10_000
+// 防止超长用户名/伪造 key 造成无意义的 Map 键膨胀
+const MAX_KEY_LENGTH = 128
 
 function bucketKey(scope: string, key: string): string {
-  return `${scope}:${key}`
+  return `${scope}:${key.slice(0, MAX_KEY_LENGTH)}`
 }
 
 function pruneExpired(now: number): void {
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key)
   }
+}
+
+/**
+ * 取或创建计数桶，并在容量超限时清理：
+ * - 先清理过期桶；
+ * - 仍然超限时按插入顺序淘汰最旧条目（固定内存上限）。
+ * consume 与 failure 两条写路径都必须走这里，避免只有部分路径受保护。
+ */
+function ensureBucket(scope: string, key: string, rule: RateLimitRule, now: number): Bucket {
+  const composite = bucketKey(scope, key)
+  const existing = buckets.get(composite)
+  if (existing && existing.resetAt > now) return existing
+
+  if (buckets.size >= MAX_BUCKETS) {
+    pruneExpired(now)
+    while (buckets.size >= MAX_BUCKETS) {
+      const oldest = buckets.keys().next().value
+      if (!oldest) break
+      buckets.delete(oldest)
+    }
+  }
+
+  const bucket: Bucket = { count: 0, resetAt: now + rule.windowMs }
+  buckets.set(composite, bucket)
+  return bucket
 }
 
 function peek(scope: string, key: string, rule: RateLimitRule, now = Date.now()) {
@@ -57,25 +84,20 @@ export function consumeRateLimit(
   rule: RateLimitRule,
   now = Date.now(),
 ) {
-  const existing = buckets.get(bucketKey(scope, key))
-  if (!existing || existing.resetAt <= now) {
-    if (buckets.size >= MAX_BUCKETS) pruneExpired(now)
-    buckets.set(bucketKey(scope, key), { count: 1, resetAt: now + rule.windowMs })
-    return { allowed: true, remaining: rule.limit - 1, retryAfterSeconds: 0 }
-  }
+  const bucket = ensureBucket(scope, key, rule, now)
 
-  if (existing.count >= rule.limit) {
+  if (bucket.count >= rule.limit) {
     return {
       allowed: false,
       remaining: 0,
-      retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+      retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
     }
   }
 
-  existing.count += 1
+  bucket.count += 1
   return {
     allowed: true,
-    remaining: rule.limit - existing.count,
+    remaining: rule.limit - bucket.count,
     retryAfterSeconds: 0,
   }
 }
@@ -95,16 +117,16 @@ export function recordRateLimitFailure(
   rule: RateLimitRule,
   now = Date.now(),
 ) {
-  const existing = buckets.get(bucketKey(scope, key))
-  if (!existing || existing.resetAt <= now) {
-    buckets.set(bucketKey(scope, key), { count: 1, resetAt: now + rule.windowMs })
-    return
-  }
-  existing.count += 1
+  ensureBucket(scope, key, rule, now).count += 1
 }
 
 export function resetRateLimit(scope: string, key: string): void {
   buckets.delete(bucketKey(scope, key))
+}
+
+/** 仅供测试/诊断：当前计数桶数量 */
+export function getRateLimitBucketCount(): number {
+  return buckets.size
 }
 
 /** 仅供测试：清空全部计数 */

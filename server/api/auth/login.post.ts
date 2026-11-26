@@ -1,5 +1,5 @@
 // POST /api/auth/login — 登录（严格限制多端登录：如检测到活跃会话则返回 needConfirm，需用户确认后踢掉原设备）
-import { readBody, setCookie, getHeader } from 'h3'
+import { readBody, setCookie, getHeader, setResponseHeader } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { generateToken, comparePassword } from '../../lib/jwt'
 import { formatDeviceInfo, getClientIp } from '../../utils/common'
@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
     const rateKey = `${getClientIp(event)}|${username.toLowerCase()}`
     const rate = checkRateLimit(LOGIN_RATE_SCOPE, rateKey, LOGIN_RATE_LIMIT)
     if (!rate.allowed) {
+      setResponseHeader(event, 'retry-after', rate.retryAfterSeconds)
       throw createError({
         statusCode: 429,
         message: `登录尝试过于频繁，请 ${rate.retryAfterSeconds} 秒后再试`,

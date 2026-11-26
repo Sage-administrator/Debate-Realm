@@ -3,6 +3,7 @@ import {
   checkRateLimit,
   consumeRateLimit,
   enforceIpRateLimit,
+  getRateLimitBucketCount,
   recordRateLimitFailure,
   resetAllRateLimits,
   resetRateLimit,
@@ -46,6 +47,14 @@ describe('rate-limit', () => {
     expect(consumeRateLimit('a', 'k', rule, 0).allowed).toBe(false)
     expect(consumeRateLimit('b', 'k', rule, 0).allowed).toBe(true)
     expect(consumeRateLimit('a', 'other', rule, 0).allowed).toBe(true)
+  })
+
+  it('失败计数路径同样受桶上限保护（防止随机用户名撑爆内存）', () => {
+    // 超过 MAX_BUCKETS 后必须淘汰旧桶，而不是无限增长
+    for (let i = 0; i < 10_050; i += 1) {
+      recordRateLimitFailure('cap', `user-${i}`, rule, 0)
+    }
+    expect(getRateLimitBucketCount()).toBeLessThanOrEqual(10_000)
   })
 
   it('enforceIpRateLimit 超限时抛 429 并带 Retry-After', () => {

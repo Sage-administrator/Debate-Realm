@@ -271,14 +271,11 @@ describe('auth: 注销会话生命周期', () => {
       )
     }
 
-    await expectHttpStatus(
-      loginHandler(
-        createTestEvent({
-          body: { username: user.username, password: 'wrong-password' },
-        }).event,
-      ),
-      429,
-    )
+    const denied = createTestEvent({
+      body: { username: user.username, password: 'wrong-password' },
+    })
+    await expectHttpStatus(loginHandler(denied.event), 429)
+    expect(denied.getResponseHeader('retry-after')).toBeTruthy()
 
     await expectHttpStatus(
       loginHandler(
