@@ -1,8 +1,9 @@
 // PUT /api/scheduled-posts/[id] — 编辑定时发布任务
-import { getRouterParam, readBody } from 'h3'
+import { getRouterParam } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
 import { computeNextRun, localToUtc } from '../../lib/scheduler'
+import { UpdateScheduledPostRequest } from '../../../shared/schemas/scheduled-posts'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -18,19 +19,7 @@ export default defineEventHandler(async (event) => {
     const existing = await prisma.scheduledPost.findFirst({ where: { id, teamId: user.teamId } })
     if (!existing) throw createError({ statusCode: 404, message: '任务不存在' })
 
-    const body = await readBody<{
-      title?: string
-      content?: string
-      type?: string
-      channelId?: string
-      tags?: string
-      pollOptions?: string[]
-      scheduleType?: string
-      runAt?: string
-      timeHHMM?: string
-      weekday?: number
-      timezone?: string
-    }>(event)
+    const body = await validateBody(event, UpdateScheduledPostRequest)
 
     const data: Record<string, unknown> = {}
     if (body.title !== undefined) data.title = body.title.trim()

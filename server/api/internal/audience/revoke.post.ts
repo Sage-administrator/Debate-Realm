@@ -7,23 +7,15 @@ import { prisma } from '../../../lib/prisma'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { revokeAudienceSpeak } from '../../../lib/bot-permissions'
 import { verifyInternalKey } from '../../../utils/internal-auth'
+import { InternalAudienceRevokeRequest } from '../../../../shared/schemas/internal'
 
 export default defineEventHandler(async (event) => {
   try {
     await verifyInternalKey(event)
-    const body = await readBody(event)
-    const { teamId, guildId, channelId, userId, username } = body
-
-    if (!teamId || !guildId || !channelId || !userId) {
-      throw createError({
-        statusCode: 400,
-        message: '缺少必要参数：teamId、guildId、channelId、userId',
-      })
-    }
-
-    if (!username) {
-      throw createError({ statusCode: 400, message: '缺少 username 参数' })
-    }
+    const { teamId, guildId, channelId, userId, username } = await validateBody(
+      event,
+      InternalAudienceRevokeRequest,
+    )
 
     // 获取 Bot 实例
     const botInstance = getBotInstance(teamId)

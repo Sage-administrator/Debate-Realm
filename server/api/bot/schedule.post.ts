@@ -5,6 +5,7 @@
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
 import { setBotSchedule, getScheduleConfigs } from '../../lib/bot-manager'
+import { BotScheduleRequest } from '../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -15,12 +16,10 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 403, message: '仅团队管理员可设置调度配置' })
     }
 
-    const body = await readBody(event)
-    const { teamId, priority, customDelayMs, enabled } = body
-
-    if (!teamId) {
-      throw createError({ statusCode: 400, message: '缺少 teamId 参数' })
-    }
+    const { teamId, priority, customDelayMs, enabled } = await validateBody(
+      event,
+      BotScheduleRequest,
+    )
 
     // 获取团队信息
     const team = await prisma.team.findUnique({

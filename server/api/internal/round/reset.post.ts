@@ -7,16 +7,12 @@ import { prisma } from '../../../lib/prisma'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { resetAllSpeakPermissions } from '../../../lib/bot-permissions'
 import { verifyInternalKey } from '../../../utils/internal-auth'
+import { InternalRoundResetRequest } from '../../../../shared/schemas/internal'
 
 export default defineEventHandler(async (event) => {
   try {
     await verifyInternalKey(event)
-    const body = await readBody(event)
-    const { teamId, guildId, channelId } = body
-
-    if (!teamId || !guildId || !channelId) {
-      throw createError({ statusCode: 400, message: '缺少必要参数：teamId、guildId、channelId' })
-    }
+    const { teamId, guildId, channelId } = await validateBody(event, InternalRoundResetRequest)
 
     // 获取 Bot 实例
     const botInstance = getBotInstance(teamId)

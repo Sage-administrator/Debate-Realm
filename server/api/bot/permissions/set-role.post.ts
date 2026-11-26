@@ -9,6 +9,7 @@ import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { allowRoleSpeak, denyRoleSpeak, logPermissionChange } from '../../../lib/bot-permissions'
+import { SetRolePermissionRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -24,22 +25,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: '用户不属于任何团队' })
     }
 
-    const body = await readBody(event)
-    const { channelId, qqRoleId, allow } = body as {
-      channelId?: string
-      qqRoleId?: string
-      allow?: boolean
-    }
-
-    if (!channelId) {
-      throw createError({ statusCode: 400, message: '缺少 channelId 参数' })
-    }
-    if (!qqRoleId) {
-      throw createError({ statusCode: 400, message: '缺少 qqRoleId 参数' })
-    }
-    if (typeof allow !== 'boolean') {
-      throw createError({ statusCode: 400, message: 'allow 参数必须为布尔值' })
-    }
+    const { channelId, qqRoleId, allow } = await validateBody(event, SetRolePermissionRequest)
 
     const team = await prisma.team.findUnique({
       where: { id: teamId },

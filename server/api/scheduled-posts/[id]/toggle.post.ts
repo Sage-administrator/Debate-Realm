@@ -1,9 +1,10 @@
 // POST /api/scheduled-posts/[id]/toggle — 启停控制（暂停/恢复）
 // body: { paused: boolean }
-import { getRouterParam, readBody } from 'h3'
+import { getRouterParam } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { computeNextRun } from '../../../lib/scheduler'
+import { ToggleScheduledPostRequest } from '../../../../shared/schemas/scheduled-posts'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -16,7 +17,7 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id')
     if (!id) throw createError({ statusCode: 400, message: '缺少任务 ID' })
 
-    const body = await readBody<{ paused: boolean }>(event)
+    const body = await validateBody(event, ToggleScheduledPostRequest)
     const paused = body.paused === true
 
     const existing = await prisma.scheduledPost.findFirst({ where: { id, teamId: user.teamId } })

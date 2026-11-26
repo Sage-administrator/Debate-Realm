@@ -15,7 +15,6 @@
 //   4. 返回脱敏后的配置摘要（AppID 前6位 + **** + 后4位）
 // 权限：role === 'admin' 或 role === 'system_admin'
 // ════════════════════════════════════════════════════
-import { readBody } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
 import {
@@ -24,6 +23,7 @@ import {
   getBotInstance,
   resolveIntents,
 } from '../../lib/bot-ws'
+import { BotConfigRequest } from '../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -39,12 +39,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: '用户不属于任何团队' })
     }
 
-    const body = await readBody<{
-      botAppId?: string | null
-      botAppSecret?: string | null
-      botChannelId?: string | null
-      botIsPrivate?: boolean
-    }>(event)
+    const body = await validateBody(event, BotConfigRequest)
 
     const team = await prisma.team.findUnique({
       where: { id: teamId },

@@ -6,6 +6,7 @@ import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { resetAllSpeakPermissions } from '../../../lib/bot-permissions'
+import { ResetPermissionsRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -21,12 +22,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: '用户不属于任何团队' })
     }
 
-    const body = await readBody(event)
-    const { channelId } = body
-
-    if (!channelId) {
-      throw createError({ statusCode: 400, message: '缺少 channelId 参数' })
-    }
+    const { channelId } = await validateBody(event, ResetPermissionsRequest)
 
     const team = await prisma.team.findUnique({
       where: { id: teamId },

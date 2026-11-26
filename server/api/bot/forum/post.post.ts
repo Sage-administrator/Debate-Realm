@@ -7,10 +7,11 @@
 //      → 内部用真实验证过的 multipart 格式 PUT /channels/{id}/threads
 // 权限：role === 'admin' 或 role === 'system_admin'
 // ════════════════════════════════════════════════════
-import { readBody, createError } from 'h3'
+import { createError } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { postForumThreadForTeam } from '../../../lib/bot-ws'
+import { BotForumPostRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -37,14 +38,9 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: 'Bot 未配置' })
     }
 
-    const body = await readBody<{
-      channelId?: string
-      title?: string
-      content?: string
-    }>(event)
+    const { channelId, title, content } = await validateBody(event, BotForumPostRequest)
 
-    const { channelId, title, content } = body
-    if (!channelId || !title?.trim() || !content?.trim()) {
+    if (!title.trim() || !content.trim()) {
       throw createError({ statusCode: 400, message: 'channelId / title / content 均为必填' })
     }
 

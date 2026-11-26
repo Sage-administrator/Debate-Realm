@@ -8,24 +8,15 @@ import { prisma } from '../../../lib/prisma'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { switchRoundWhitelist } from '../../../lib/bot-permissions'
 import { verifyInternalKey } from '../../../utils/internal-auth'
+import { InternalRoundSwitchRequest } from '../../../../shared/schemas/internal'
 
 export default defineEventHandler(async (event) => {
   try {
     await verifyInternalKey(event)
-    const body = await readBody(event)
-    const { teamId, guildId, channelId, targetSide } = body
-
-    if (!teamId || !guildId || !channelId) {
-      throw createError({ statusCode: 400, message: '缺少必要参数：teamId、guildId、channelId' })
-    }
-
-    const validSides = ['affirmative', 'negative', 'judge', 'audience']
-    if (!targetSide || !validSides.includes(targetSide)) {
-      throw createError({
-        statusCode: 400,
-        message: `无效的 targetSide，可选：${validSides.join('、')}`,
-      })
-    }
+    const { teamId, guildId, channelId, targetSide } = await validateBody(
+      event,
+      InternalRoundSwitchRequest,
+    )
 
     // 获取 Bot 实例
     const botInstance = getBotInstance(teamId)
