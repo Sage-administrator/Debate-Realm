@@ -7,8 +7,9 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id')!
     const user = await getUserFromEventWithSession(event, prisma)
 
-    const match = await prisma.match.findUnique({
-      where: { id },
+    // 软删除比赛对外表现为不存在，避免泄露已删除数据
+    const match = await prisma.match.findFirst({
+      where: { id, deletedAt: null },
       include: {
         tournament: true,
         standaloneMatch: true,

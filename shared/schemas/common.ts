@@ -28,7 +28,8 @@ export type TournamentFormat = z.infer<typeof TournamentFormat>
 export const TournamentStatus = z.enum(['pending', 'in_progress', 'completed'])
 export type TournamentStatus = z.infer<typeof TournamentStatus>
 
-export const MatchStatus = z.enum(['pending', 'in_progress', 'completed'])
+// 比赛完成状态统一为 finished（Phase 3 决策），禁止再写入 completed
+export const MatchStatus = z.enum(['pending', 'in_progress', 'finished'])
 export type MatchStatus = z.infer<typeof MatchStatus>
 
 export const RegistrationType = z.enum(['individual', 'team'])

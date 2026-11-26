@@ -803,9 +803,9 @@ async function findTargetMatch(
   orderNum: number,
   currentRound: string,
 ) {
-  // 1) 精确查找
+  // 1) 精确查找（软删除比赛不参与晋级填充）
   const m = await prisma.match.findFirst({
-    where: { tournamentId, round: preferredRound, orderNum },
+    where: { tournamentId, round: preferredRound, orderNum, deletedAt: null },
   })
   if (m) return m
 
@@ -816,7 +816,7 @@ async function findTargetMatch(
     // 获取该赛事所有比赛，基于 round 中的数字找到"同届比赛"
     // ponytail: 返回完整 Match 对象，调用方需要 teamA/teamB 判断是否已占位
     const allMatches = await prisma.match.findMany({
-      where: { tournamentId },
+      where: { tournamentId, deletedAt: null },
     })
 
     // 先收集每一轮的数字
@@ -846,6 +846,7 @@ async function findTargetMatch(
     const emptySlot = await prisma.match.findFirst({
       where: {
         tournamentId,
+        deletedAt: null,
         OR: [{ teamA: null }, { teamB: null }],
       },
       orderBy: [{ round: 'asc' }, { orderNum: 'asc' }],
@@ -868,7 +869,7 @@ export async function autoPairNextSwissRound(
   tournamentId: string,
 ): Promise<{ paired: number; info: string }> {
   const matches = await prisma.match.findMany({
-    where: { tournamentId, round: { startsWith: '第' } },
+    where: { tournamentId, deletedAt: null, round: { startsWith: '第' } },
     orderBy: [{ round: 'asc' }, { orderNum: 'asc' }],
   })
 
@@ -892,7 +893,7 @@ export async function autoPairNextSwissRound(
   const nextRoundNumber = rounds.length + 1
   const nextRoundLabel = `第${nextRoundNumber}轮`
   const nextRoundMatches = await prisma.match.findMany({
-    where: { tournamentId, round: nextRoundLabel },
+    where: { tournamentId, deletedAt: null, round: nextRoundLabel },
     orderBy: [{ orderNum: 'asc' }],
   })
 
@@ -949,9 +950,9 @@ export async function autoPromoteFromGroupsToKnockout(
   tournamentId: string,
   promotePerGroup: number,
 ): Promise<{ promoted: string[]; info: string }> {
-  // 找出所有小组赛比赛（round 以 A组- / B组- 等开头）
+  // 找出所有小组赛比赛（round 以 A组- / B组- 等开头），软删除比赛不参与积分与晋级
   const allMatches = await prisma.match.findMany({
-    where: { tournamentId },
+    where: { tournamentId, deletedAt: null },
   })
 
   const groupMatches = allMatches.filter((m: any) => /^[A-H]组-/.test(m.round))

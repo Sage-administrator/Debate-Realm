@@ -615,7 +615,7 @@
 
 - **鉴权**：登录（单设备校验）+ 以下任一：system_admin / 赛事所属团队成员（`canReadTournament`）/ 独立赛事所有者 / 本场分配人员
 - **响应**：比赛详情（含 tournament、standaloneMatch、timer、assignedUsers）
-- **说明**：获取单场比赛详情。匿名 `401`，无权访问 `403`。
+- **说明**：获取单场比赛详情。匿名 `401`，无权访问 `403`；已软删除比赛统一返回 `404`。
 
 ### PUT /api/matches/{id}
 

@@ -153,7 +153,7 @@
                 >第 {{ match.round }} 轮 · 第 {{ match.orderNum }} 场</span
               >
               <span v-if="match.status" class="text-xs px-2 py-0.5 bg-gray-100 rounded">{{
-                match.status === 'completed'
+                match.status === 'finished'
                   ? '已完成'
                   : match.status === 'in_progress'
                     ? '进行中'

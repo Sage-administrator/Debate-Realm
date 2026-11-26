@@ -241,7 +241,7 @@ async function handlePagePlayoffPromotion(
     // R1 胜者 → R2 的 teamA 或 teamB（根据 orderNum 决定）
     const targetSlot = finishedMatch.orderNum === 1 ? 'teamA' : 'teamB'
     const targetMatch = await prisma.match.findFirst({
-      where: { tournamentId, round: 'R2' },
+      where: { tournamentId, round: 'R2', deletedAt: null },
     })
     if (!targetMatch) {
       return { advanced: false, error: '未找到 R2 比赛记录' }
@@ -265,7 +265,7 @@ async function handlePagePlayoffPromotion(
 
     // R2 胜者晋级到 R4
     const finalMatch = await prisma.match.findFirst({
-      where: { tournamentId, round: 'R4（决赛）' },
+      where: { tournamentId, round: 'R4（决赛）', deletedAt: null },
     })
     let finalMatchId = ''
     if (finalMatch) {
@@ -280,7 +280,7 @@ async function handlePagePlayoffPromotion(
 
     // R2 败者 → R3
     const r3Match = await prisma.match.findFirst({
-      where: { tournamentId, round: 'R3' },
+      where: { tournamentId, round: 'R3', deletedAt: null },
     })
     if (r3Match) {
       const r3Update: any = {
@@ -298,7 +298,7 @@ async function handlePagePlayoffPromotion(
   if (isR3) {
     // R3 胜者 → R4 决赛 teamB
     const finalMatch = await prisma.match.findFirst({
-      where: { tournamentId, round: 'R4（决赛）' },
+      where: { tournamentId, round: 'R4（决赛）', deletedAt: null },
     })
     if (!finalMatch) {
       return { advanced: false, error: '未找到 R4 决赛记录' }

@@ -75,9 +75,7 @@ async function loadScoreStats() {
     const matchList = Array.isArray(matches) ? matches : []
 
     // 只获取已完成且可能有评分的比赛（优化：减少请求量）
-    const scoredMatches = matchList.filter(
-      (m: any) => m.status === 'finished' || m.status === 'completed',
-    )
+    const scoredMatches = matchList.filter((m: any) => m.status === 'finished')
 
     // 限制初始加载数量，避免过多请求
     const matchesToLoad = scoredMatches.slice(0, 12)

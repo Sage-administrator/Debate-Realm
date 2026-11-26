@@ -65,7 +65,7 @@ const formatLabels: Record<string, string> = {
 // ── 状态中文标签 ──
 const statusLabels: Record<string, string> = {
   pending: '未开始',
-  ongoing: '进行中',
+  in_progress: '进行中',
   finished: '已结束',
 }
 

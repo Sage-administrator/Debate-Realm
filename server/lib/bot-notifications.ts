@@ -92,7 +92,7 @@ export async function notifyMatchResult(prisma: PrismaClient, matchId: string): 
     },
   })
 
-  if (!match?.tournament || (match.status !== 'completed' && match.status !== 'finished')) return
+  if (!match?.tournament || match.status !== 'finished') return
 
   const team = await prisma.team.findUnique({
     where: { id: match.tournament.teamId },
