@@ -1,18 +1,14 @@
 // PUT /api/auth/profile — 更新当前用户个人信息（昵称、邮箱、头像 URL、用户名）
-import { readBody } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
+import { UpdateProfileRequest } from '../../../shared/schemas/auth'
 
 export default defineEventHandler(async (event) => {
   try {
     // 校验登录态 + tokenVersion 一致性
     const user = await getUserFromEventWithSession(event, prisma)
-    const body = await readBody<{
-      username?: string
-      nickname?: string | null
-      email?: string | null
-      avatar?: string | null
-    }>(event)
+    // 字段级校验由共享 Schema 完成：允许空字符串/ null 表示清空，长度与邮箱格式在 Schema 中约束
+    const body = await validateBody(event, UpdateProfileRequest)
 
     // ── 字段校验 ──
     const data: {

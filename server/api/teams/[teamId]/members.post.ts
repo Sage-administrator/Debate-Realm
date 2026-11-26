@@ -1,22 +1,16 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { hashPassword } from '../../../lib/jwt'
 import { getUserFromEventWithSession } from '../../../utils/auth'
+import { CreateMemberRequest } from '../../../../shared/schemas/team'
 
 export default defineEventHandler(async (event) => {
   try {
     // 修复：使用 getUserFromEventWithSession 校验 tokenVersion
     const currentUser = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'teamId')!
-    const { username, password } = await readBody<{ username: string; password: string }>(event)
+    const { username, password } = await validateBody(event, CreateMemberRequest)
 
-    if (!username || !password) {
-      throw createError({ statusCode: 400, message: '用户名和密码不能为空' })
-    }
-
-    if (password.length < 6) {
-      throw createError({ statusCode: 400, message: '密码长度至少6位' })
-    }
+    // 用户名/密码格式由共享 Schema 校验
 
     const team = await prisma.team.findUnique({ where: { id } })
 

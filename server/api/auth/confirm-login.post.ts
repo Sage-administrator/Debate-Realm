@@ -1,10 +1,11 @@
 // POST /api/auth/confirm-login — 用户确认"继续登录"后：强制原设备下线，创建新会话
-import { readBody, getHeader, setCookie, setResponseHeader } from 'h3'
+import { getHeader, setCookie, setResponseHeader } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { generateToken, comparePassword } from '../../lib/jwt'
 import { formatDeviceInfo, getClientIp } from '../../utils/common'
 import { AUTH_COOKIE_MAX_AGE, TOKEN_COOKIE, USER_COOKIE } from '../../utils/auth'
 import { checkRateLimit, recordRateLimitFailure, resetRateLimit } from '../../utils/rate-limit'
+import { ConfirmLoginRequest } from '../../../shared/schemas/auth'
 
 // 与 login.post.ts 共用限流维度，防止通过确认登录接口绕过失败次数限制
 const LOGIN_RATE_LIMIT = { limit: 10, windowMs: 10 * 60 * 1000 }
@@ -12,15 +13,9 @@ const LOGIN_RATE_SCOPE = 'auth-credentials'
 
 export default defineEventHandler(async (event) => {
   try {
-    const { username, password } = await readBody<{
-      username: string
-      password: string
-    }>(event)
+    const { username, password } = await validateBody(event, ConfirmLoginRequest)
 
-    // 1. 参数校验
-    if (!username || !password) {
-      throw createError({ statusCode: 400, message: '用户名和密码不能为空' })
-    }
+    // 1. 参数校验由共享 Schema 完成（字段级错误见 data.issues）
 
     // 2. 登录失败限流（与 login 共用计数）
     const rateKey = `${getClientIp(event)}|${username.toLowerCase()}`

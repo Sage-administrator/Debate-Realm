@@ -1,18 +1,16 @@
-import { readBody } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
+import { UpdateTeamRequest } from '../../../shared/schemas/team'
 
 export default defineEventHandler(async (event) => {
   try {
     // 修复：使用 getUserFromEventWithSession 校验 tokenVersion
     const currentUser = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'teamId')!
-    const { name, botAppId, botAppSecret, botChannelId } = await readBody<{
-      name?: string
-      botAppId?: string | null
-      botAppSecret?: string | null
-      botChannelId?: string | null
-    }>(event)
+    const { name, botAppId, botAppSecret, botChannelId } = await validateBody(
+      event,
+      UpdateTeamRequest,
+    )
 
     const team = await prisma.team.findUnique({ where: { id } })
 

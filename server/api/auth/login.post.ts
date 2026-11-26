@@ -1,10 +1,11 @@
 // POST /api/auth/login — 登录（严格限制多端登录：如检测到活跃会话则返回 needConfirm，需用户确认后踢掉原设备）
-import { readBody, setCookie, getHeader, setResponseHeader } from 'h3'
+import { setCookie, getHeader, setResponseHeader } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { generateToken, comparePassword } from '../../lib/jwt'
 import { formatDeviceInfo, getClientIp } from '../../utils/common'
 import { AUTH_COOKIE_MAX_AGE, TOKEN_COOKIE, USER_COOKIE } from '../../utils/auth'
 import { checkRateLimit, recordRateLimitFailure, resetRateLimit } from '../../utils/rate-limit'
+import { LoginRequest } from '../../../shared/schemas/auth'
 
 // 同一 IP + 用户名在 10 分钟内最多失败 10 次，防止暴力破解
 const LOGIN_RATE_LIMIT = { limit: 10, windowMs: 10 * 60 * 1000 }
@@ -12,15 +13,9 @@ const LOGIN_RATE_SCOPE = 'auth-credentials'
 
 export default defineEventHandler(async (event) => {
   try {
-    const { username, password } = await readBody<{
-      username: string
-      password: string
-    }>(event)
+    const { username, password } = await validateBody(event, LoginRequest)
 
-    // 1. 参数校验
-    if (!username || !password) {
-      throw createError({ statusCode: 400, message: '用户名和密码不能为空' })
-    }
+    // 1. 参数校验由共享 Schema 完成（字段级错误见 data.issues）
 
     // 2. 登录失败限流（按 IP + 用户名计数，成功登录后清零）
     const rateKey = `${getClientIp(event)}|${username.toLowerCase()}`

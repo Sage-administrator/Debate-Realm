@@ -1,34 +1,16 @@
-﻿import { readBody } from 'h3'
-import { prisma } from '../lib/prisma'
+﻿import { prisma } from '../lib/prisma'
 import { hashPassword } from '../lib/jwt'
 import { requireRole } from '../utils/auth'
+import { CreateTeamRequest } from '../../shared/schemas/team'
 
 export default defineEventHandler(async (event) => {
   try {
     await requireRole(event, 'system_admin')
 
     const { name, mode, adminUsername, adminPassword, botAppId, botAppSecret, botChannelId } =
-      await readBody<{
-        name: string
-        mode: string
-        adminUsername: string
-        adminPassword: string
-        botAppId?: string
-        botAppSecret?: string
-        botChannelId?: string
-      }>(event)
+      await validateBody(event, CreateTeamRequest)
 
-    if (!name || !mode) {
-      throw createError({ statusCode: 400, message: '团队名称和模式不能为空' })
-    }
-
-    if (!['qq_bot', 'team'].includes(mode)) {
-      throw createError({ statusCode: 400, message: '无效的模式' })
-    }
-
-    if (!adminUsername || !adminPassword) {
-      throw createError({ statusCode: 400, message: '管理员用户名和密码不能为空' })
-    }
+    // 基础字段格式由共享 Schema 校验
 
     const existingAdmin = await prisma.user.findUnique({
       where: { username: adminUsername },

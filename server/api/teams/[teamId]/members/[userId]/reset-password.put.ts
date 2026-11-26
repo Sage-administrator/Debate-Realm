@@ -1,9 +1,9 @@
 // PUT /api/teams/[teamId]/members/[userId]/reset-password — 团队管理员重置成员密码
 // 权限：仅 system_admin 或团队 admin 可操作
-import { readBody } from 'h3'
 import { prisma } from '../../../../../lib/prisma'
 import { hashPassword } from '../../../../../lib/jwt'
 import { getUserFromEventWithSession } from '../../../../../utils/auth'
+import { ResetMemberPasswordRequest } from '../../../../../../shared/schemas/team'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -39,15 +39,8 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // 读取新密码
-    const { newPassword } = await readBody<{ newPassword: string }>(event)
-
-    if (!newPassword) {
-      throw createError({ statusCode: 400, message: '新密码不能为空' })
-    }
-    if (newPassword.length < 6) {
-      throw createError({ statusCode: 400, message: '密码长度至少6位' })
-    }
+    // 读取新密码；格式由共享 Schema 校验
+    const { newPassword } = await validateBody(event, ResetMemberPasswordRequest)
 
     const hashedPassword = await hashPassword(newPassword)
 
