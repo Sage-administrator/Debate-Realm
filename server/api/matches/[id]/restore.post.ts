@@ -1,7 +1,7 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { canWriteTournament } from '../../../utils/tournament-auth'
+import { RestoreMatchRequest } from '../../../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -9,8 +9,8 @@ export default defineEventHandler(async (event) => {
     const user = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'id')!
 
-    // 读取请求体的 currentVersion
-    const body = (await readBody<{ currentVersion?: number }>(event)) || {}
+    // 读取并校验请求体的 currentVersion
+    const body = await validateBody(event, RestoreMatchRequest)
 
     // 2. 读取比赛，确保 deletedAt 不为 null（已删除）
     const match = await prisma.match.findUnique({

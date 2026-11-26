@@ -1,24 +1,15 @@
-import { readBody } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { requireWriteTournament } from '../../utils/tournament-auth'
 import { dedupeTrimmedStrings } from '../../utils/common'
+import { UpdateTournamentRequest } from '../../../shared/schemas/tournament'
 
 // 更新赛事接口：支持更新基础信息 + 队伍列表 + 评委列表
 export default defineEventHandler(async (event) => {
   try {
     const id = getRouterParam(event, 'id') as string
 
-    // 读取请求体
-    const body = await readBody<{
-      name?: string
-      description?: string
-      format?: string
-      status?: string
-      scheduledAt?: string
-      venue?: string
-      teams?: string[]
-      judges?: string[]
-    }>(event)
+    // 读取请求体；字段格式由共享 Schema 校验
+    const body = await validateBody(event, UpdateTournamentRequest)
 
     const { name, description, format, status, scheduledAt, venue, teams, judges } = body
 

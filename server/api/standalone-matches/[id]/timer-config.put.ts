@@ -1,15 +1,16 @@
 // 保存/更新独立赛事的完整计时器配置
-import { getRouterParam, readBody, createError } from 'h3'
+import { getRouterParam, createError } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { syncStages, serializeStage } from '../../../utils/syncStages'
+import { TimerConfig } from '../../../../shared/schemas/timer'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) throw createError({ statusCode: 400, message: '缺少赛事ID' })
 
-  const body = await readBody(event)
-  if (!body) throw createError({ statusCode: 400, message: '缺少请求体' })
+  // 标题允许缺省（沿用默认名称），其余字段在 Schema 中约束
+  const body = await validateBody(event, TimerConfig.partial())
 
   // 权限：系统管理员 或 该赛事的创建者
   const user = await getUserFromEventWithSession(event, prisma)

@@ -1,17 +1,15 @@
-import { readBody } from 'h3'
 import { prisma } from '../lib/prisma'
 import { getUserFromEventWithSession } from '../utils/auth'
 import { generateShortId } from '../utils/id'
+import { CreateStandaloneMatchRequest } from '../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
     const user = await getUserFromEventWithSession(event, prisma)
-    const { name, description, venue, scheduledAt } = await readBody<{
-      name: string
-      description?: string
-      venue?: string
-      scheduledAt?: string
-    }>(event)
+    const { name, description, venue, scheduledAt } = await validateBody(
+      event,
+      CreateStandaloneMatchRequest,
+    )
 
     if (!name) throw createError({ statusCode: 400, message: '赛事名称不能为空' })
     if (user.mode !== 'individual')

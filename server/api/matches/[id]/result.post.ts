@@ -8,7 +8,6 @@
 //   - 积分累计：更新 TournamentTeam 的积分/胜负记录
 // =====================================================================
 
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { canWriteTournament } from '../../../utils/tournament-auth'
@@ -19,6 +18,7 @@ import {
 } from '../../../utils/bracket-generator'
 import { recalculateRankings } from '../../../lib/bot-scoring'
 import { notifyMatchResult } from '../../../lib/bot-notifications'
+import { SubmitResultRequest } from '../../../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -28,22 +28,9 @@ export default defineEventHandler(async (event) => {
     // 新增：bestDebaterA / bestDebaterB + judge 支持评委姓名
     // currentVersion：前端传入的乐观锁版本号
     const { winner, scoreA, scoreB, bestDebaterA, bestDebaterB, judge, currentVersion } =
-      await readBody<{
-        winner: string
-        scoreA: number
-        scoreB: number
-        bestDebaterA?: string | null
-        bestDebaterB?: string | null
-        judge?: string | null
-        currentVersion?: number
-      }>(event)
+      await validateBody(event, SubmitResultRequest)
 
-    if (!winner || scoreA === undefined || scoreB === undefined) {
-      throw createError({ statusCode: 400, message: '40010赛果信息不完整' })
-    }
-    if (!['A', 'B', 'draw'].includes(winner)) {
-      throw createError({ statusCode: 400, message: '40011无效的获胜方' })
-    }
+    // winner 取值与必填字段由共享 Schema 校验
 
     // 修复：使用 findFirst + deletedAt: null 过滤软删除记录
     const match = await prisma.match.findFirst({

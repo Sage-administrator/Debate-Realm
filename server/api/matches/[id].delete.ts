@@ -1,7 +1,7 @@
-import { readBody } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
 import { canWriteTournament } from '../../utils/tournament-auth'
+import { DeleteMatchRequest } from '../../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -10,8 +10,8 @@ export default defineEventHandler(async (event) => {
     const user = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'id')!
 
-    // 读取请求体（含 currentVersion 和可选 deleteReason
-    const body = (await readBody<{ currentVersion?: number; deleteReason?: string }>(event)) || {}
+    // 读取并校验请求体（含 currentVersion 和可选 deleteReason）
+    const body = await validateBody(event, DeleteMatchRequest)
 
     // 1. 查找比赛（含所属 tournament 信息，用于权限校验）
     // 修复：使用 findFirst + deletedAt: null 过滤软删除记录
