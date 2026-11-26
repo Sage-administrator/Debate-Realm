@@ -1,6 +1,6 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { requireWriteTournament } from '../../../utils/tournament-auth'
+import { CreateDebateTopicRequest } from '../../../../shared/schemas/debate-topics'
 
 // 管理端：新增辩题库条目
 export default defineEventHandler(async (event) => {
@@ -8,12 +8,7 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') as string
     await requireWriteTournament(event, prisma, id)
 
-    const body = await readBody<{
-      affirmative: string
-      negative: string
-      category?: string
-      note?: string
-    }>(event)
+    const body = await validateBody(event, CreateDebateTopicRequest)
 
     if (!body.affirmative?.trim() || !body.negative?.trim()) {
       throw createError({ statusCode: 400, message: '正方立场与反方立场均不能为空' })

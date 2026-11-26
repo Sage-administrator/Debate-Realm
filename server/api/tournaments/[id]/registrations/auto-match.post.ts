@@ -14,6 +14,7 @@
 import { createError } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
+import { AutoMatchRequest } from '../../../../../shared/schemas/registration'
 
 // 标准辩位顺序（与 schema 注释一致：一辩/二辩/三辩/四辩/不限）
 const STANDARD_POSITIONS = ['一辩', '二辩', '三辩', '四辩']
@@ -24,8 +25,8 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') as string
     const { tournament } = await requireWriteTournament(event, prisma, id)
 
-    // 2. 读取请求体：teamSize 可选
-    const body = await readBody<{ teamSize?: number }>(event)
+    // 2. 读取并校验请求体：teamSize 可选
+    const body = await validateBody(event, AutoMatchRequest)
     // 队伍人数：优先请求体 → 赛事配置 → 默认 4
     const teamSize = body?.teamSize ?? tournament.teamSize ?? 4
     if (!Number.isInteger(teamSize) || teamSize < 1) {

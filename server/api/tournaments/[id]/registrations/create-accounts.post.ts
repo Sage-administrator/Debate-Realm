@@ -1,6 +1,7 @@
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
 import { hashPassword } from '../../../../lib/jwt'
+import { CreateRegistrationAccountsRequest } from '../../../../../shared/schemas/registration'
 
 // 生成指定长度的随机字母数字字符串（用于用户名后缀与密码）
 function randomString(length: number): string {
@@ -24,8 +25,8 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') as string
     const { tournament } = await requireWriteTournament(event, prisma, id)
 
-    // 2. 读取请求体：registrationIds 可选，未提供则处理所有已通过且未建号的报名
-    const body = await readBody<{ registrationIds?: string[] }>(event)
+    // 2. 读取并校验请求体：registrationIds 可选，未提供则处理所有已通过且未建号的报名
+    const body = await validateBody(event, CreateRegistrationAccountsRequest)
     const registrationIds = body?.registrationIds
 
     // 3. 查询已通过审核、尚未创建账号、且已转为参赛队伍的报名记录（含成员），可按 registrationIds 过滤

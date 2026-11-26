@@ -4,6 +4,7 @@ import { canWriteTournament } from '../../../../../utils/tournament-auth'
 import { buildVoterFingerprint } from '../../../../../utils/topic-vote'
 import { safeJsonStringify, safeJsonParse } from '../../../../../utils/common'
 import { getRequestIP, getHeader } from 'h3'
+import { SubmitQuestionnaireRequest } from '../../../../../../shared/schemas/questionnaire-submit'
 
 function parseSettings(settingsRaw: string | null | undefined): {
   audience: string
@@ -40,10 +41,10 @@ export default defineEventHandler(async (event) => {
     }
 
     const settings = parseSettings(questionnaire.settings)
-    const body = await readBody(event)
-    const matchId = String(body?.matchId || '')
-    const answers = body?.answers || {}
-    const respondentName = body?.respondentName ? String(body.respondentName).trim() : undefined
+    const body = await validateBody(event, SubmitQuestionnaireRequest)
+    const matchId = body.matchId
+    const answers = body.answers
+    const respondentName = body.respondentName ? body.respondentName.trim() : undefined
 
     if (!matchId) {
       throw createError({ statusCode: 400, message: 'matchId 必填' })

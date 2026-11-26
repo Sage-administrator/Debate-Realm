@@ -1,4 +1,3 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession, type JWTPayload } from '../../../utils/auth'
 import {
@@ -6,6 +5,7 @@ import {
   syncRegistrationQuestionnaire,
 } from '../../../utils/questionnaire'
 import { enforceIpRateLimit } from '../../../utils/rate-limit'
+import { SubmitRegistrationRequest } from '../../../../shared/schemas/registration'
 
 // 赛事报名提交接口：同时支持个人报名与队伍报名
 export default defineEventHandler(async (event) => {
@@ -16,17 +16,8 @@ export default defineEventHandler(async (event) => {
     // 1. 解析路由参数中的赛事 ID
     const id = getRouterParam(event, 'id') as string
 
-    // 2. 读取请求体
-    const body = await readBody<{
-      type: 'individual' | 'team'
-      teamName?: string // 队伍报名时必填
-      submitterName: string
-      contactPhone: string
-      contactEmail?: string
-      notes?: string
-      customData?: Record<string, string> // 自定义字段值
-      members: { name: string; preferredPosition?: string; experience?: string }[]
-    }>(event)
+    // 2. 读取并校验请求体
+    const body = await validateBody(event, SubmitRegistrationRequest)
 
     const {
       type,

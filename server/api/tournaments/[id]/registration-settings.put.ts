@@ -4,15 +4,15 @@ import { createError } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { requireWriteTournament } from '../../../utils/tournament-auth'
 import { syncRegistrationQuestionnaire } from '../../../utils/questionnaire'
+import { RegistrationSettings } from '../../../../shared/schemas/tournament'
 
 export default defineEventHandler(async (event) => {
   // 1. 从路由参数中解析赛事 ID
   const id = getRouterParam(event, 'id')
   if (!id) throw createError({ statusCode: 400, message: '缺少赛事ID' })
 
-  // 2. 读取请求体
-  const body = await readBody(event)
-  if (!body) throw createError({ statusCode: 400, message: '缺少请求体' })
+  // 2. 读取并校验请求体
+  const body = await validateBody(event, RegistrationSettings)
 
   // 3. 权限校验：requireWriteTournament 会在赛事不存在时抛 404、无权限时抛 403
   const { user } = await requireWriteTournament(event, prisma, id)

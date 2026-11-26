@@ -1,8 +1,8 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { requireWriteTournament } from '../../../utils/tournament-auth'
 import { syncTopicVoteQuestionnaire } from '../../../utils/questionnaire'
 import { normalizeTopicItem, topicDisplayText } from '../../../utils/topic-vote'
+import { CreateTopicVoteRequest } from '../../../../shared/schemas/topic-votes'
 
 // 管理端：创建辩题投票
 // 支持赛事级（不传 matchId）与场次级（传 matchId）两种粒度
@@ -14,17 +14,7 @@ export default defineEventHandler(async (event) => {
     const { user } = await requireWriteTournament(event, prisma, id)
 
     // 2. 读取请求体
-    const body = await readBody<{
-      title: string
-      description?: string
-      topics: any[] // 候选辩题数组（字符串或结构化对象）
-      matchId?: string | null // 关联比赛 ID；不传/null 为赛事级
-      allowedVoters?: string[] // 允许的投票者类型
-      multipleChoice?: boolean // 是否多选
-      deadline?: string | null // 截止时间
-      showResults?: boolean // 是否展示实时结果
-      status?: string // draft | open | closed
-    }>(event)
+    const body = await validateBody(event, CreateTopicVoteRequest)
 
     // 3. 校验：标题必填
     if (!body.title?.trim()) {

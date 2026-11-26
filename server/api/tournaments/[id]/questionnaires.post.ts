@@ -1,6 +1,7 @@
 import { prisma } from '../../../lib/prisma'
 import { requireWriteTournament } from '../../../utils/tournament-auth'
 import { safeJsonStringify } from '../../../utils/common'
+import { SaveQuestionnaireRequest } from '../../../../shared/schemas/questionnaires'
 
 // 支持的题型白名单（沿用通用问卷底座，新增 scale 量表题）。
 const QUESTION_TYPES = new Set([
@@ -37,12 +38,9 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') as string
     await requireWriteTournament(event, prisma, id)
 
-    const body = await readBody(event)
-    if (!body || typeof body !== 'object') {
-      throw createError({ statusCode: 400, message: '请求体无效' })
-    }
+    const body = await validateBody(event, SaveQuestionnaireRequest)
 
-    const { sourceType, sourceId, title, description, status, settings, questions } = body as any
+    const { sourceType, sourceId, title, description, status, settings, questions } = body
 
     if (!sourceType || !sourceId) {
       throw createError({ statusCode: 400, message: 'sourceType 与 sourceId 必填' })

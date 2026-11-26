@@ -5,22 +5,9 @@ import { prisma } from '../../../lib/prisma'
 import { requireWriteTournament } from '../../../utils/tournament-auth'
 import { isSystemFieldKey } from '../../../utils/system-fields'
 import { syncRegistrationQuestionnaire } from '../../../utils/questionnaire'
+import { SaveRegistrationFieldsRequest } from '../../../../shared/schemas/registration'
 
-// 单个报名字段的结构定义
-interface RegistrationFieldInput {
-  id?: string // 已有字段的 ID（系统字段更新时需要）
-  fieldName: string // 字段显示名称（中文标签）
-  fieldKey: string // 字段键名（英文标识，用于数据存储与映射）
-  fieldType: string // text | textarea | select | checkbox | radio | number | date | phone | email | members | divider | heading
-  fieldOptions?: string | null // JSON 字符串：选项列表（select/radio/checkbox 用）
-  required: boolean
-  sortOrder: number
-  appliesTo: string // individual | team | both
-  placeholder?: string | null
-  description?: string | null
-  width?: string // half | full
-  systemField?: boolean
-}
+// 单个报名字段的结构由 shared/schemas/registration 的 RegistrationFieldInput 定义
 
 // 合法的字段类型
 const VALID_FIELD_TYPES = [
@@ -50,11 +37,8 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id')
     if (!id) throw createError({ statusCode: 400, message: '缺少赛事ID' })
 
-    // 读取请求体
-    const body = await readBody<{ fields: RegistrationFieldInput[] }>(event)
-    if (!body || !Array.isArray(body.fields)) {
-      throw createError({ statusCode: 400, message: '缺少fields参数或格式不正确' })
-    }
+    // 读取并校验请求体
+    const body = await validateBody(event, SaveRegistrationFieldsRequest)
 
     // 2. 权限校验：系统管理员 或 该赛事所属团队的管理员
     const { user } = await requireWriteTournament(event, prisma, id)
