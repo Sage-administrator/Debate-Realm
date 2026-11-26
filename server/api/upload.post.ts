@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { getHeader } from 'h3'
 import { prisma } from '../lib/prisma'
 import { getUserFromEventWithSession } from '../utils/auth'
 import {
@@ -31,6 +32,14 @@ export default defineEventHandler(async (event) => {
     // 鉴权：必须登录且会话有效才能上传文件
     await getUserFromEventWithSession(event, prisma)
 
+    // 在读取 multipart 之前先按 Content-Length 拦截超大请求，
+    // 避免先把整个请求体缓冲进内存/临时文件再拒绝（10MB 文件 + 1MB multipart 余量）。
+    const maxSize = maxUploadBytes()
+    const declaredLength = Number(getHeader(event, 'content-length') || 0)
+    if (Number.isFinite(declaredLength) && declaredLength > maxSize + 1024 * 1024) {
+      throw createError({ statusCode: 413, message: '文件大小超过限制（最大10MB）' })
+    }
+
     const formData = await readFormData(event)
     const file = formData.get('file')
     const folder = formData.get('folder')
@@ -39,7 +48,6 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: '未找到上传的文件' })
     }
 
-    const maxSize = maxUploadBytes()
     if (file.size > maxSize) {
       throw createError({ statusCode: 400, message: '文件大小超过限制（最大10MB）' })
     }
@@ -93,13 +101,18 @@ export default defineEventHandler(async (event) => {
     }
   } catch (error) {
     const err = error as { statusCode?: number; message?: string; statusMessage?: string }
-    const statusCode = err.statusCode || 500
+    // multipart 解析失败属于客户端请求错误，不应返回 500
+    const isParseError =
+      !err.statusCode && (error instanceof TypeError || error instanceof SyntaxError)
+    const statusCode = err.statusCode || (isParseError ? 400 : 500)
     if (statusCode >= 500) {
       console.error('[Upload API] 文件上传失败:', error)
     }
     throw createError({
       statusCode,
-      message: err.message || err.statusMessage || '文件上传失败',
+      message: isParseError
+        ? '上传请求格式无效'
+        : err.message || err.statusMessage || '文件上传失败',
     })
   }
 })

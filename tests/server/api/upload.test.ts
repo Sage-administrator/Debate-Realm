@@ -118,6 +118,23 @@ describe('POST /api/upload（Phase 2 加固）', () => {
     expect(result.data.path).toMatch(/^\/uploads\/audio\/[0-9a-f-]{36}\.mp3$/)
   })
 
+  it('Content-Length 超限时在读取 multipart 前直接拒绝（413）', async () => {
+    const { event } = createTestEvent({
+      formData: formWith(PNG, 'a.png', 'image/png'),
+      headers: { 'content-length': String(1024 * 1024 * 1024) },
+      user: authedUser(),
+    })
+    await expectHttpStatus(uploadHandler(event), 413)
+  })
+
+  it('非 multipart 请求体返回 400 而不是 500', async () => {
+    const { event } = createTestEvent({
+      body: { hello: 'world' },
+      user: authedUser(),
+    })
+    await expectHttpStatus(uploadHandler(event), 400)
+  })
+
   it('拒绝目录与文件类型不匹配（图片放入 audio 目录）', async () => {
     const { event } = createTestEvent({
       formData: formWith(PNG, 'a.png', 'image/png', 'audio'),
