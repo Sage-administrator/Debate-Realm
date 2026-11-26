@@ -386,7 +386,14 @@ async function handleEditMatch() {
 // ─── 录入比分 Modal（扩展：支持最佳辩手） ─────────────────────────────
 const showResultModal = ref(false)
 const resultMatch = ref<any>(null)
-const resultForm = ref({
+const resultForm = ref<{
+  scoreA: number
+  scoreB: number
+  winner: 'A' | 'B' | 'draw'
+  bestDebaterA: string
+  bestDebaterB: string
+  judge: string
+}>({
   scoreA: 0,
   scoreB: 0,
   winner: 'A',
@@ -1130,7 +1137,7 @@ onMounted(() => loadMatches())
               placeholder="输入队伍名称，按回车添加"
               class="flex-1 px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
               @keyup.enter="addTeam"
-            />
+            >
             <button
               class="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-1"
               @click="addTeam"
@@ -1234,7 +1241,7 @@ onMounted(() => loadMatches())
               placeholder="输入评委姓名，按回车添加"
               class="flex-1 px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
               @keyup.enter="addJudge"
-            />
+            >
             <button
               class="px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition-colors flex items-center gap-1"
               @click="addJudge"
@@ -1610,7 +1617,7 @@ onMounted(() => loadMatches())
                 type="text"
                 class="w-full px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
                 placeholder="例如：第1轮"
-              />
+              >
             </div>
             <div>
               <label class="block text-sm font-medium text-[var(--color-text-primary)] mb-1.5"
@@ -1621,7 +1628,7 @@ onMounted(() => loadMatches())
                 type="number"
                 min="1"
                 class="w-full px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-              />
+              >
             </div>
           </div>
 
@@ -1723,7 +1730,7 @@ onMounted(() => loadMatches())
                 v-model="editForm.round"
                 type="text"
                 class="w-full px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-              />
+              >
             </div>
             <div>
               <label class="block text-sm font-medium text-[var(--color-text-primary)] mb-1.5"
@@ -1734,7 +1741,7 @@ onMounted(() => loadMatches())
                 type="number"
                 min="1"
                 class="w-full px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-              />
+              >
             </div>
           </div>
 
@@ -1834,7 +1841,7 @@ onMounted(() => loadMatches())
                 type="number"
                 min="0"
                 class="w-full text-center text-3xl font-bold py-3 border-2 border-[var(--color-border)] rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-white"
-              />
+              >
             </div>
             <div class="text-center">
               <label class="block text-sm font-medium text-[var(--color-text-primary)] mb-2">{{
@@ -1845,7 +1852,7 @@ onMounted(() => loadMatches())
                 type="number"
                 min="0"
                 class="w-full text-center text-3xl font-bold py-3 border-2 border-[var(--color-border)] rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-white"
-              />
+              >
             </div>
           </div>
           <div>
@@ -1919,7 +1926,7 @@ onMounted(() => loadMatches())
                   type="text"
                   placeholder="选手姓名"
                   class="w-full px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-                />
+                >
               </div>
               <div>
                 <label class="block text-xs text-[var(--color-text-muted)] mb-1"
@@ -1930,7 +1937,7 @@ onMounted(() => loadMatches())
                   type="text"
                   placeholder="选手姓名"
                   class="w-full px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-                />
+                >
               </div>
             </div>
             <p class="text-xs text-[var(--color-text-muted)] mt-2">
@@ -1953,7 +1960,7 @@ onMounted(() => loadMatches())
                 type="text"
                 placeholder="请输入评委姓名"
                 class="flex-1 px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-              />
+              >
               <!-- 若赛事已定义评委列表，提供快速选择 -->
               <USelect
                 v-if="tournament?.judges?.length > 0"
@@ -2031,7 +2038,7 @@ onMounted(() => loadMatches())
                     accept=".csv,.txt"
                     class="hidden"
                     @change="handleTopicCsvUpload"
-                  />
+                  >
                 </label>
               </div>
             </div>
@@ -2047,7 +2054,7 @@ onMounted(() => loadMatches())
                   placeholder="正方辩题，例如：人工智能利大于弊"
                   class="flex-1 px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
                   @keyup.enter="addTopic"
-                />
+                >
               </div>
               <div class="flex gap-2">
                 <span
@@ -2060,7 +2067,7 @@ onMounted(() => loadMatches())
                   placeholder="反方辩题，例如：人工智能弊大于利"
                   class="flex-1 px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
                   @keyup.enter="addTopic"
-                />
+                >
               </div>
             </div>
             <div class="flex justify-end mb-3">
@@ -2121,7 +2128,7 @@ onMounted(() => loadMatches())
                 min="2"
                 max="8"
                 class="w-24 px-3 py-2 text-sm text-center font-bold border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-              />
+              >
               <span class="text-xs text-[var(--color-text-muted)]"
                 >个小组（适用于循环赛 / 小组+淘汰赛）</span
               >
@@ -2484,7 +2491,7 @@ onMounted(() => loadMatches())
                 v-model="generateForm.enableRevivalFinal"
                 type="checkbox"
                 class="rounded border-[var(--color-border)] text-purple-500 focus:ring-purple-500"
-              />
+              >
               <label class="text-sm text-[var(--color-text-primary)]"
                 >启用「复活赛决赛」（败者组冠军若击败胜者组冠军，再赛一场）</label
               >
@@ -2507,7 +2514,7 @@ onMounted(() => loadMatches())
                   min="1"
                   max="20"
                   class="w-full px-3 py-2 text-sm border border-[var(--color-border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)]"
-                />
+                >
                 <p class="text-xs text-[var(--color-text-muted)] mt-1.5">
                   推荐：⌈log₂(队伍数)⌉ 轮（如 8 队 → 3 轮）
                 </p>
@@ -2615,7 +2622,7 @@ onMounted(() => loadMatches())
               v-model="generateForm.clearExisting"
               type="checkbox"
               class="rounded border-[var(--color-border)] text-purple-500 focus:ring-purple-500"
-            />
+            >
             <label class="text-sm text-[var(--color-text-primary)]"
               >覆盖当前已有赛程（推荐选中，避免与旧赛程混合）</label
             >

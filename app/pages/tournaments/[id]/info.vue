@@ -49,7 +49,11 @@ const matchForm = reactive({ round: '', orderNum: 1, teamA: '', teamB: '' })
 // ── 赛果登记 ──
 const showResult = ref(false)
 const resultMatchId = ref('')
-const resultForm = reactive({ winner: 'A', scoreA: 0, scoreB: 0 })
+const resultForm = reactive<{ winner: 'A' | 'B' | 'draw'; scoreA: number; scoreB: number }>({
+  winner: 'A',
+  scoreA: 0,
+  scoreB: 0,
+})
 
 // ── 初始化表单数据 ──
 watchEffect(() => {
@@ -273,7 +277,7 @@ const formatLabel = (f?: string | null) => {
               v-model="infoForm.name"
               type="text"
               class="input-glass w-full h-10 px-3 text-sm border border-[var(--color-border)] rounded focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500/20 transition-colors"
-            />
+            >
           </div>
           <div class="grid grid-cols-2 gap-4">
             <div>
@@ -303,7 +307,7 @@ const formatLabel = (f?: string | null) => {
               type="text"
               placeholder="如：301教室"
               class="input-glass w-full h-10 px-3 text-sm border border-[var(--color-border)] rounded focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500/20 transition-colors"
-            />
+            >
           </div>
           <div>
             <label class="block text-sm text-[var(--color-text-primary)] mb-1.5">描述</label>

@@ -26,10 +26,13 @@ export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>
 
 export const UpdateProfileRequest = z
   .object({
-    username: z.string().min(1).optional(),
-    nickname: z.string().optional(),
-    email: z.string().email().optional(),
-    avatar: z.string().url().optional(),
+    username: z.string().min(1).max(30).optional(),
+    nickname: z.string().max(30).nullable().optional(),
+    email: z
+      .union([z.literal(''), z.string().email()])
+      .nullable()
+      .optional(),
+    avatar: z.string().max(500).nullable().optional(),
   })
   .partial()
 export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequest>

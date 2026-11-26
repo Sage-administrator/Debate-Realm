@@ -14,9 +14,10 @@ export type ResultSettingsRequest = z.infer<typeof ResultSettingsRequest>
 export const DefaultFieldsRequest = z.object({
   fields: z.array(
     z.object({
-      fieldKey: z.string().min(1),
-      appliesTo: z.string(),
-      required: z.boolean(),
+      // 端点会跳过不在 DEFAULT_FIELDS 白名单中的 key，这里不强制枚举，避免旧客户端整单 400
+      fieldKey: z.string(),
+      appliesTo: z.string().optional(),
+      required: z.boolean().optional(),
     }),
   ),
 })

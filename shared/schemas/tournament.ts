@@ -34,10 +34,30 @@ export type TournamentInfo = z.infer<typeof TournamentInfo>
 
 // ── 赛事创建/更新 ──
 
+// 历史遗留赛制值来自旧版赛程页/数据库（如 knockout:single），
+// 与生成赛程使用的 TournamentFormat 并存，避免更新旧赛事时被校验拦截。
+export const TournamentFormatInput = z.enum([
+  '',
+  'manual',
+  'knockout',
+  'knockout:single',
+  'knockout:double',
+  'round_robin',
+  'round_robin:single',
+  'round_robin:double',
+  'page',
+  'swiss',
+  'group_knockout',
+  'single_elimination',
+  'double_elimination',
+  'page_playoff',
+])
+export type TournamentFormatInput = z.infer<typeof TournamentFormatInput>
+
 export const CreateTournamentRequest = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
-  format: TournamentFormat.optional(),
+  format: TournamentFormatInput.optional(),
   scheduledAt: z.string().optional(),
   venue: z.string().optional(),
   teams: z.array(z.string()).optional(),
@@ -45,12 +65,24 @@ export const CreateTournamentRequest = z.object({
 })
 export type CreateTournamentRequest = z.infer<typeof CreateTournamentRequest>
 
+// 赛事状态在数据库中是自由字符串；前端实际写入 running / finished，
+// 旧数据/旧接口可能出现 in_progress / completed / ongoing，这里统一接受但拒绝任意值。
+export const TournamentStatusInput = z.enum([
+  'pending',
+  'running',
+  'finished',
+  'in_progress',
+  'completed',
+  'ongoing',
+])
+export type TournamentStatusInput = z.infer<typeof TournamentStatusInput>
+
 export const UpdateTournamentRequest = z
   .object({
     name: z.string().min(1).optional(),
-    description: z.string().optional(),
-    format: TournamentFormat.optional(),
-    status: TournamentStatus.optional(),
+    description: z.string().nullable().optional(),
+    format: TournamentFormatInput.optional(),
+    status: TournamentStatusInput.optional(),
     scheduledAt: z.string().nullable().optional(),
     venue: z.string().nullable().optional(),
     teams: z.array(z.string()).optional(),
@@ -143,8 +175,9 @@ export const GenerateMatchesRequest = z.object({
     'swiss',
     'group_knockout',
   ]),
-  teams: z.array(z.object({ name: z.string(), seed: z.number().int() })),
+  teams: z.array(z.object({ name: z.string().min(1), seed: z.number().int().optional() })),
   seedMethod: z.enum(['random', 'rating', 'name']).optional(),
+  byeHandling: z.enum(['auto', 'manual']).optional(),
   roundRobinMode: z.enum(['single', 'double']).optional(),
   enableRevivalFinal: z.boolean().optional(),
   rounds: z.number().int().optional(),

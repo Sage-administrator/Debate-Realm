@@ -4,30 +4,36 @@
 import { z } from 'zod'
 import { ID, StageType } from './common'
 
+// 兼容历史环节类型（normalizeStageType 会把它们映射为 StageType）
+const LegacyStageType = z.enum(['speech', 'question', 'dual-timer', 'special'])
+const StageTypeInput = z.union([StageType, LegacyStageType])
+
 // ── 计时器环节 ──
 
 export const TimerStage = z.object({
   id: ID.optional(),
   name: z.string().min(1),
   duration: z.number().int().min(0),
-  type: StageType,
+  type: StageTypeInput,
   description: z.string().nullable().optional(),
   orderIndex: z.number().int(),
   positiveDuration: z.number().int().nullable().optional(),
   negativeDuration: z.number().int().nullable().optional(),
+  // 多选字段与 GET /api/*/timer-config 的 serializeStage 输出保持一致（数组）
+  allowedRoles: z.array(z.string()).nullable().optional(),
   speaker: z.string().nullable().optional(),
   questioner: z.string().nullable().optional(),
   responder: z.string().nullable().optional(),
-  responders: z.string().nullable().optional(),
+  responders: z.array(z.string()).nullable().optional(),
   firstSpeaker: z.string().nullable().optional(),
   questionDuration: z.number().int().nullable().optional(),
   answerDuration: z.number().int().nullable().optional(),
   protectionTime: z.number().int().nullable().optional(),
   enabled: z.boolean().optional().default(true),
   pptImage: z.string().nullable().optional(),
-  positiveSpeakers: z.string().nullable().optional(),
-  negativeSpeakers: z.string().nullable().optional(),
-  speakers: z.string().nullable().optional(),
+  positiveSpeakers: z.array(z.string()).nullable().optional(),
+  negativeSpeakers: z.array(z.string()).nullable().optional(),
+  speakers: z.array(z.string()).nullable().optional(),
 })
 export type TimerStage = z.infer<typeof TimerStage>
 

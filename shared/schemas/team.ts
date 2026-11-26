@@ -57,7 +57,8 @@ export const CreateTeamRequest = z.object({
   name: z.string().min(1),
   mode: TeamMode,
   adminUsername: z.string().min(1),
-  adminPassword: z.string().min(6),
+  // 与 teams.post.ts 现有契约保持一致：仅要求非空；密码强度策略由后续安全阶段单独收紧
+  adminPassword: z.string().min(1),
   botAppId: z.string().optional(),
   botAppSecret: z.string().optional(),
   botChannelId: z.string().optional(),
@@ -98,10 +99,13 @@ export type CreateMemberRequest = z.infer<typeof CreateMemberRequest>
 
 export const UpdateMemberRequest = z
   .object({
-    username: z.string().min(1).optional(),
-    nickname: z.string().optional(),
-    email: z.string().email().optional(),
-    avatar: z.string().optional(),
+    username: z.string().min(1).max(30).optional(),
+    nickname: z.string().max(30).nullable().optional(),
+    email: z
+      .union([z.literal(''), z.string().email()])
+      .nullable()
+      .optional(),
+    avatar: z.string().max(500).nullable().optional(),
   })
   .partial()
 export type UpdateMemberRequest = z.infer<typeof UpdateMemberRequest>

@@ -7,12 +7,12 @@ import { VoteStatus } from './common'
 /** Create a topic vote */
 export const CreateTopicVoteRequest = z.object({
   title: z.string().min(1),
-  description: z.string().optional(),
-  topics: z.array(z.any()),
-  matchId: z.string().optional(),
-  allowedVoters: z.array(z.string()).optional(),
+  description: z.string().nullable().optional(),
+  topics: z.array(z.any()).min(2),
+  matchId: z.string().nullable().optional(),
+  allowedVoters: z.array(z.string()).nullable().optional(),
   multipleChoice: z.boolean().optional(),
-  deadline: z.string().optional(),
+  deadline: z.string().nullable().optional(),
   showResults: z.boolean().optional(),
   status: VoteStatus.optional(),
 })

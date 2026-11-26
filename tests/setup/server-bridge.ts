@@ -18,6 +18,7 @@ import {
   setResponseHeader,
   setResponseStatus,
 } from 'h3'
+import { validateBody, validateQuery } from '../../server/utils/validate'
 
 const g = globalThis as unknown as Record<string, unknown>
 
@@ -33,3 +34,5 @@ g.getCookie = getCookie
 g.setCookie = setCookie
 g.setResponseHeader = setResponseHeader
 g.setResponseStatus = setResponseStatus
+g.validateBody = validateBody
+g.validateQuery = validateQuery

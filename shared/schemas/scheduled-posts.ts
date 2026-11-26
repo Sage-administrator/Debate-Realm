@@ -2,6 +2,7 @@
  * Scheduled posts schemas (Batch A10)
  */
 import { z } from 'zod'
+import { ScheduleType } from './common'
 
 /** Create a scheduled post */
 export const CreateScheduledPostRequest = z.object({
@@ -11,7 +12,7 @@ export const CreateScheduledPostRequest = z.object({
   type: z.string().optional(),
   tags: z.string().optional(),
   pollOptions: z.array(z.string()).optional(),
-  scheduleType: z.enum(['once', 'daily', 'weekly']),
+  scheduleType: ScheduleType,
   runAt: z.string().optional(),
   timeHHMM: z.string().optional(),
   weekday: z.number().int().min(0).max(6).optional(),
@@ -23,7 +24,7 @@ export type CreateScheduledPostRequest = z.infer<typeof CreateScheduledPostReque
 export const UpdateScheduledPostRequest = CreateScheduledPostRequest.partial()
   .omit({ scheduleType: true })
   .extend({
-    scheduleType: z.enum(['once', 'daily', 'weekly']).optional(),
+    scheduleType: ScheduleType.optional(),
   })
 export type UpdateScheduledPostRequest = z.infer<typeof UpdateScheduledPostRequest>
 
@@ -39,7 +40,7 @@ export const PublishPostRequest = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
   type: z.string().optional(),
-  tags: z.string().optional(),
-  pollOptions: z.array(z.string()).optional(),
+  tags: z.string().nullable().optional(),
+  pollOptions: z.string().nullable().optional(),
 })
 export type PublishPostRequest = z.infer<typeof PublishPostRequest>

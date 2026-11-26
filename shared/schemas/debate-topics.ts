@@ -27,8 +27,8 @@ export type UpdateDebateTopicRequest = z.infer<typeof UpdateDebateTopicRequest>
 export const ImportDebateTopicsRequest = z.object({
   topics: z.array(
     z.object({
-      affirmative: z.string().min(1),
-      negative: z.string().min(1),
+      affirmative: z.string().optional(),
+      negative: z.string().optional(),
       category: z.string().optional(),
       note: z.string().optional(),
     }),

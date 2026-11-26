@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 /** Cast a vote */
 export const CastVoteRequest = z.object({
-  topicIndices: z.array(z.number().int().min(0)),
+  topicIndices: z.array(z.number().int().min(0)).min(1),
   voterName: z.string().optional(),
   voterType: z.string().optional(),
 })

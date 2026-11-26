@@ -29,7 +29,11 @@ const canWriteResult = computed(() => {
 })
 
 // 组织者登记赛果表单（评分收集完成后由组织者确认写入）
-const resultForm = reactive({ winner: 'A', scoreA: 0, scoreB: 0 })
+const resultForm = reactive<{ winner: 'A' | 'B' | 'draw'; scoreA: number; scoreB: number }>({
+  winner: 'A',
+  scoreA: 0,
+  scoreB: 0,
+})
 const submittingResult = ref(false)
 
 async function loadMatch() {
