@@ -1,10 +1,11 @@
 import { prisma } from '../../../lib/prisma'
-import { requireTeamReader, canSeeUserContact } from '../../../utils/team-auth'
+import { assertTeamExists, requireTeamReader, canSeeUserContact } from '../../../utils/team-auth'
 
 export default defineEventHandler(async (event) => {
   try {
     const id = getRouterParam(event, 'teamId')!
     const currentUser = await requireTeamReader(event, prisma, id)
+    await assertTeamExists(prisma, id)
 
     const members = await prisma.teamMember.findMany({
       where: { teamId: id },

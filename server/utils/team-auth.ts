@@ -41,3 +41,13 @@ export async function requireTeamReader(
   }
   return user
 }
+
+/**
+ * 断言团队存在（system_admin 读取不存在的 teamId 时返回 404，而不是空列表）。
+ */
+export async function assertTeamExists(prisma: PrismaClient, teamId: string): Promise<void> {
+  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { id: true } })
+  if (!team) {
+    throw createError({ statusCode: 404, message: '团队不存在' })
+  }
+}

@@ -199,6 +199,15 @@ describe('GET /api/teams/[teamId]/members', () => {
     expect(result.find((m) => m.userId === debaterA.id)?.email).toBe(debaterA.email)
     expect(result.find((m) => m.userId === ownerA.id)?.email).toBeNull()
   })
+
+  it('system_admin 查询不存在的团队返回 404，而不是空列表', async () => {
+    await expectHttpStatus(
+      teamMembersGetHandler(
+        createTestEvent({ params: { teamId: 'missing-team' }, user: payloadOf(systemAdmin) }).event,
+      ),
+      404,
+    )
+  })
 })
 
 describe('GET /api/teams/[teamId]/tournaments', () => {
@@ -219,6 +228,15 @@ describe('GET /api/teams/[teamId]/tournaments', () => {
     })
     const result = (await teamTournamentsGetHandler(event)) as { id: string }[]
     expect(result.some((t) => t.id === tournamentA.id)).toBe(true)
+  })
+
+  it('system_admin 查询不存在的团队返回 404', async () => {
+    await expectHttpStatus(
+      teamTournamentsGetHandler(
+        createTestEvent({ params: { teamId: 'missing-team' }, user: payloadOf(systemAdmin) }).event,
+      ),
+      404,
+    )
   })
 })
 
