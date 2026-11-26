@@ -47,7 +47,21 @@
 
 ### 错误格式
 
-- 使用 Nitro 的 `createError`，返回 `{ statusCode, message }`（`message` 为中文）。部分接口还会包裹 `{ code, message, data }` 或 `{ success, message, ... }`，以源码实际返回为准。
+- 使用 Nitro 的 `createError`，错误响应主要包含 `{ statusCode, statusMessage, data? }`；部分接口还会包裹 `{ code, message, data }` 或 `{ success, message, ... }`，以源码实际返回为准。
+- 写接口的请求体/查询参数通过共享 Zod Schema 校验；非法 payload 统一返回 `400`，并附带字段级错误：
+
+  ```json
+  {
+    "statusCode": 400,
+    "statusMessage": "请求参数校验失败",
+    "data": {
+      "issues": [{ "path": "username", "message": "...", "code": "too_small" }]
+    }
+  }
+  ```
+
+  服务端错误对象同时保留完整 `message`（含所有字段摘要），便于日志排查。
+
 - 限流触发时返回 `429`，并带 `Retry-After` 响应头（秒）。
 - 成功响应无统一包装，直接返回业务对象。
 
@@ -385,6 +399,8 @@
 
 - **鉴权**：登录（单设备校验，管理员/子账号）+ 或评委身份（在评委名单中）
 - **请求体**：`{ matchId, judgeName, dimensions, reason?, scoreTeamA, scoreTeamB, winner, bestDebaterA?, bestDebaterB? }`
+  - `dimensions` 推荐 `{ name, score }[]`；兼容历史客户端的 JSON 字符串 / `{ name, scoreA, scoreB }`，服务端会归一化为 `{ name, score }[]`。
+  - `winner` 取值：`teamA` | `teamB` | `draw`。
 - **响应**：`{ success, message, scoreId }`
 - **说明**：提交评委评分（管理员可代录；评委只能提交本人评分）。
 

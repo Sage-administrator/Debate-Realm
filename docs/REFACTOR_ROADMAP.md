@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                 |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | ----------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                  |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                          |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过     |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过 |
-| Phase 4 运行时校验与文档收口 | 未开始 | —          | —          | —      | —                                                                                         |
-| Phase 5 技术债与持续演进     | 未开始 | —          | —          | —      | —                                                                                         |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                 |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                  |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                          |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                     |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                 |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过 |
+| Phase 5 技术债与持续演进     | 未开始 | —          | —          | —      | —                                                                                                                         |
 
-**当前阶段：Phase 3 已完成（比赛完成状态统一为 `finished`，赛程/晋级/积分/评分统计统一过滤软删除，`GET /api/matches/[id]` 对软删除比赛返回 404，历史数据迁移脚本已落地并在数据库副本验证）。Phase 4 需用户批准后启动。**
+**当前阶段：Phase 4 已完成（共享 Zod Schema 接入全部写接口，非法 payload 统一 400 + 字段级 `data.issues`；核心写接口契约测试与公开 API 字段白名单测试通过；README/CODE_WIKI/ROUTES/API 文档与代码一致）。Phase 5 需用户批准后启动。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -649,6 +649,20 @@ node scripts/smoke-prod.mjs
 
 > 生产执行前仍须人工备份数据库；SQLite 失败时按“恢复备份 + 回滚代码”处理。
 
+### 13.3 Phase 4 校验与文档收口记录（2026-11-26）
+
+- `server/utils/validate.ts` 升级：`validateBody` / `validateQuery` 统一返回 400，错误体包含
+  `data.issues: [{ path, message, code }]`；空请求体按 `{}` 处理，删除类接口无需强制带 body。
+- 写接口接入：认证/账户、后台用户、团队与成员、赛事/比赛、报名与报名字段、辩题投票、问卷提交、
+  独立赛事、计时器项目/配置、定时发布、Bot 与内部 API 的 `POST/PUT/DELETE` 均改用共享 Schema。
+- 契约测试：新增 `tests/server/api/validation-contract.test.ts`（10 个用例），覆盖登录、成员、比赛创建/更新、
+  赛果、报名、投票、评分及公开 API 字段白名单；`tests/server/utils/validate.test.ts`（7 个用例）锁定错误结构。
+- 评分接口兼容历史客户端：`dimensions` 支持数组或 JSON 字符串，字符串项 `{ name, scoreA, scoreB }`
+  归一化为 `{ name, score }`，避免 judge 页提交直接 500。
+- 文档：README 移除不存在的 `reference/` 链接并补充 API/路由/架构入口；CODE_WIKI 更新 composables（16）、
+  stores（auth/debate）、server utils（16）与 docs 目录说明；ROUTES 页面数更新为 48；API 错误格式补充字段级 issues。
+- 门禁：tests 345 通过；lint 0 error / 1078 warning（低于基线 1095）；coverage 65.6% statements。
+
 ---
 
 ## 14. Decision Log
@@ -677,6 +691,10 @@ node scripts/smoke-prod.mjs
 | 2026-11-26 | Phase 3：`findTargetMatch`、瑞士制整轮配对、小组晋级、佩寄制晋级、比赛详情、`standings`/Bot 评分统计统一补 `deletedAt: null`                                                                    | 软删除比赛此前可被晋级填充、计入小组积分或泄露详情/评分统计                                                                  | 软删除比赛不再参与赛程、积分与统计；恢复后重新进入统计                                                                    |
 | 2026-11-26 | Phase 3：新增一次性迁移脚本 `scripts/migrations/20261126000000-unify-match-status.mjs`，默认 dry-run、`--apply` 前自动备份、可重复执行                                                          | SQLite 不支持回滚迁移，必须可预演、可重复并保留备份                                                                          | 数据库副本验证：`completed=2` → `finished=3`，二次执行为 0 行；生产执行前仍需人工备份                                     |
 | 2026-11-26 | Phase 3 范围扩展（用户明确批准）：前端比赛状态 `ongoing` 统一改为 `in_progress`，涉及 `result.vue`、`match-chart.vue`、`judge.vue`；`standings` 响应键 `ongoing` 保留                           | 后端统计已改为 `in_progress`，但前端筛选仍按 `ongoing`，会出现“顶部 1 场、筛选 0 场”的不一致；本次批准一并修正               | 前端筛选/颜色/文案与数据库状态一致；BracketView 内部仍将 `in_progress` 映射为 `running`；API 响应字段保持兼容             |
+| 2026-11-26 | Phase 4：`validateBody` / `validateQuery` 统一 400 + `data.issues` 字段级错误；空 body 按 `{}` 解析                                                                                             | 原实现只拼 message 字符串，前端无法定位字段；删除接口通常不带 body，需允许缺省                                               | 所有写接口使用同一错误契约；测试 bridge 同步注入 `validateBody` / `validateQuery`                                         |
+| 2026-11-26 | Phase 4：全部 `POST/PUT/DELETE` 写接口接入共享 Schema；赛事状态/赛制输入兼容历史值（`running`、`knockout:single` 等）                                                                           | 数据库与旧前端仍存在历史字符串；直接收紧会破坏现有页面保存                                                                   | 非法 payload 统一 400；历史合法值继续可用；新增契约测试覆盖核心写接口                                                     |
+| 2026-11-26 | Phase 4：评分接口兼容 `dimensions` 历史 JSON 字符串与 `{ name, scoreA, scoreB }` 结构，归一化为 `{ name, score }`                                                                               | `judge.vue` 实际发送字符串且维度字段为 scoreA/scoreB，与共享 Schema 不一致，原链路会 500                                     | Schema 保持 `{name, score}[]` 输出；旧客户端 payload 可正常提交且总分校验成立；新增归一化测试                             |
+| 2026-11-26 | Phase 4：文档收口（README/CODE_WIKI/ROUTES/API）；删除不存在的 `reference/` 链接，更新数量与错误格式                                                                                            | 路线要求文档命令、账号、路径、数量与代码一致                                                                                 | 文档与实际目录/数量一致；API 文档补充 400 字段级错误示例                                                                  |
 
 ---
 

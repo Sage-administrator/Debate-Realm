@@ -111,8 +111,8 @@ DebateTimerV3/
 │   ├── components/              # 通用组件
 │   │   ├── certificate/         # 证书组件（Canvas / Editor / Paper）
 │   │   └── public/              # 公开页头部/页脚
-│   ├── composables/             # 组合式函数（11 个）
-│   ├── stores/                  # Pinia 状态（auth / chat / debate）
+│   ├── composables/             # 组合式函数（16 个）
+│   ├── stores/                  # Pinia 状态（auth / debate）
 │   ├── middleware/              # 路由守卫（auth.global.ts）
 │   ├── plugins/                 # 客户端插件（auth 初始化、fetch 拦截器）
 │   ├── data/                    # 静态数据（cities / debate-templates）
@@ -128,7 +128,7 @@ DebateTimerV3/
 │   │   ├── prisma.ts jwt.ts scheduler.ts
 │   │   ├── bot-*.ts             # Bot 模块（9 个文件）
 │   │   └── generated/           # Prisma 生成客户端
-│   ├── utils/                   # 工具函数（13 个）
+│   ├── utils/                   # 工具函数（16 个）
 │   ├── db/seed.ts               # 种子脚本
 │   └── plugins/bot.ts           # 服务端插件（Bot 启动 + 调度器）
 ├── prisma/                      # Prisma Schema + 本地数据库文件
@@ -136,7 +136,7 @@ DebateTimerV3/
 │   ├── fonts/                   # WOFF2 字体（阿里巴巴普惠体 / 数字字体）
 │   ├── uploads/                 # 用户上传文件
 │   └── *.mp3                    # 计时器提示音（30s/5s/End）
-├── docs/                        # 设计文档（certificate-spec / diagnosis-timing-schema / scheduled-publishing-architecture）
+├── docs/                        # 设计文档（架构 / 路线 / 证书 / 计时 / 定时发布）
 ├── nuxt.config.ts               # Nuxt 全局配置（构建/缓存/路由规则）
 ├── prisma.config.ts             # Prisma 配置
 ├── package.json                 # 依赖与脚本

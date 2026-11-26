@@ -136,17 +136,20 @@ seed 创建的管理员由 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 决定。
 │   ├── api/                # API 路由
 │   ├── lib/                # 核心库（Bot、JWT、Prisma 等）
 │   └── utils/              # 工具函数
-├── prisma/                 # 数据库 Schema
-└── reference/              # 参考文档
+├── prisma/                 # 数据库 Schema 与迁移
+├── docs/                   # 架构、路线与专题文档
+└── scripts/                # 构建、迁移与冒烟脚本
 ```
 
 ## 📚 文档
 
 - 部署说明：[DEPLOYMENT.md](DEPLOYMENT.md)
 - 代码 Wiki：[CODE_WIKI.md](CODE_WIKI.md)
+- API 文档：[API.md](API.md)
+- 路由清单：[ROUTES.md](ROUTES.md)
+- 架构说明：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 稳定化与局部重写路线：[docs/REFACTOR_ROADMAP.md](docs/REFACTOR_ROADMAP.md)
 - Agent 执行约束：[AGENTS.md](AGENTS.md)
-- Bot 内部 API 文档：[reference/BOT/内部API文档.md](reference/BOT/内部API文档.md)
 
 ## 🔒 安全说明
 
