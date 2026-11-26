@@ -2,7 +2,7 @@
 
 > 文档生成时间：2026-07-27
 > 框架：Nuxt 4 + Nitro + Prisma / SQLite
-> 本文档由 `server/api/` 下所有 `.ts` 文件逐文件读取整理而成，共 **136 个 HTTP 端点 + 1 个 WebSocket 接口**，按 13 个模块分组。
+> 本文档由 `server/api/` 下所有 `.ts` 文件逐文件读取整理而成，共 **137 个 HTTP 端点 + 1 个 WebSocket 接口**，按 13 个模块分组。
 
 ## 概述
 
@@ -1066,7 +1066,7 @@
 - **响应**：`{ success, data: { path: '/uploads/...', fileName, originalName, size, type } }`
 - **说明**：上传图片/音频文件到 `UPLOAD_DIR`（默认 `public/uploads`），返回可访问的相对路径。
 - **安全限制（Phase 2）**：
-  - 仅允许 PNG/JPEG/GIF/WEBP 图片与 MP3/WAV/OGG/WEBM 音频，最大 10MB；
+  - 仅允许 PNG/JPEG/GIF/WEBP 图片与 MP3/WAV/OGG/WEBM 音频，最大 10MB；`Content-Length` 超限时在读取请求体前返回 `413`；
   - 通过文件魔数识别真实类型，客户端 MIME 必须与内容匹配；
   - 明确拒绝 SVG、HTML 等可执行内容；
   - `folder` 必须与内容类型一致（图片不能写入 `audio`）；
