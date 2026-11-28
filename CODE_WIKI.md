@@ -113,13 +113,14 @@ DebateTimerV3/
 │   │   ├── result/              # 赛果页组件（统计卡片/积分榜/比赛列表/问卷设计）
 │   │   ├── bot/                 # Bot 管理页组件（状态卡/配置/测试消息/赛场/日志）
 │   │   ├── topic-votes/         # 辩题投票页组件（列表/编辑器/辩题库/弹窗）
+│   │   ├── schedule/            # 赛程页组件（队伍/评委/列表/比赛与抽签弹窗）
 │   │   └── public/              # 公开页头部/页脚
-│   ├── composables/             # 组合式函数（20 个）
+│   ├── composables/             # 组合式函数（21 个）
 │   ├── stores/                  # Pinia 状态（auth / debate）
 │   ├── middleware/              # 路由守卫（auth.global.ts）
 │   ├── plugins/                 # 客户端插件（auth 初始化、fetch 拦截器）
 │   ├── data/                    # 静态数据（cities / debate-templates）
-│   ├── utils/                   # 前端工具（stageType / speakerSide / certificateTemplates / tournamentResult / botPage / topicVotesPage）
+│   ├── utils/                   # 前端工具（stageType / speakerSide / certificateTemplates / tournamentResult / botPage / topicVotesPage / schedulePage）
 │   └── assets/css/              # 全局样式（main.css，含 CSS 变量主题）
 ├── server/                      # 后端服务（Nitro）
 │   ├── api/                     # REST API 路由（按资源分目录）
