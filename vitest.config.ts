@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config'
+import vue from '@vitejs/plugin-vue'
 import { resolve } from 'node:path'
 
 export default defineConfig({
+  // 组件测试需要编译 .vue 单文件组件（Phase 5）
+  plugins: [vue()],
   resolve: {
     alias: {
       // #shared 别名：与 nuxt.config.ts 保持一致，确保测试代码可引用共享模块
