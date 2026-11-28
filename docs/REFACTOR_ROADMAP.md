@@ -470,7 +470,7 @@
 ### 9.2 候选工作
 
 - 拆分超大页面：
-  - `schedule.vue`（约 2447 行）
+  - `schedule.vue`（约 2663 行；2026-11-29 已拆分为 9 个组件 + 1 个 composable + 1 个纯逻辑工具）
   - `topic-votes.vue`（约 1949 行；2026-11-28 已拆分为 10 个组件 + 1 个 composable + 1 个纯逻辑工具）
   - `result.vue`（约 1249 行；2026-11-28 已拆分为 9 个组件 + 2 个 composable + 1 个纯逻辑工具）
   - `bot/index.vue`（约 1352 行；2026-11-28 已拆分为 10 个组件 + 1 个 composable + 1 个纯逻辑工具）
@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                    |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                     |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                             |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                        |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                    |
-| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                    |
-| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 已完成 `result.vue`、`bot/index.vue`、`topic-votes.vue` 三个模块；typecheck/test(481)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod 通过 |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                        |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                         |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                 |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                            |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                        |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过        |
+| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个超大页面均已拆分；typecheck/test(531)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod 通过 |
 
-**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。`result.vue`、`bot/index.vue`、`topic-votes.vue` 已拆分完成，剩余 `schedule.vue` 需单独确认。**
+**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。`result.vue`、`bot/index.vue`、`topic-votes.vue`、`schedule.vue` 均已拆分；后续 Phase 5 候选为 `any` 清理、E2E/视觉回归与可观测性。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -702,6 +702,19 @@ node scripts/smoke-prod.mjs
 - 结果：`topic-votes.vue` 由 1949 行降至 229 行；列表筛选、编辑回填、保存载荷、辩题库 CRUD/导入、统计与删除行为保持不变。
 - 门禁：tests 481 通过（在 `bot` 的 431 基础上 +50）；lint 0 error / 1007 warning（低于上一模块的 1042）；coverage 70.35% statements；typecheck / format / build / validate:templates / prisma validate / smoke:prod 通过。
 
+### 13.7 Phase 5 第四个模块：`schedule.vue` 拆分记录（2026-11-29）
+
+- 分支：`phase/5-schedule`（基于已合并 result/bot/topic-votes 的 `master`）。
+- 先测试后拆分：
+  - 新增 `app/utils/schedulePage.ts`：名称提取、轮次分组、视图模式、对阵图数据转换、赛程估算、比赛状态文案、赛程 CSV 导出、抽签 CSV 解析、辩题库解析与错误文案。
+  - 新增 `tests/app/utils/schedulePage.test.ts`（33 个用例）。
+  - 新增 `tests/app/components/schedule.test.ts`（15 个用例，SSR 锁定队伍/评委编辑、列表/对阵图、创建/编辑/录分/抽签/佳辩设置/自动生成弹窗）。
+- 组件拆分（`app/components/schedule/`）：`ScheduleTeamEditor`、`ScheduleJudgeEditor`、`ScheduleListView`、`ScheduleCreateMatchModal`、`ScheduleEditMatchModal`、`ScheduleResultModal`、`ScheduleDrawLotsModal`、`ScheduleResultSettingsModal`、`ScheduleGenerateModal`。
+- 逻辑拆分（`app/composables/`）：`useSchedulePage`（队伍/评委、比赛 CRUD、录分/晋级、自动生成、抽签、导出、佳辩设置）。
+- 结果：`schedule.vue` 由 2663 行降至 280 行；轮次分组、对阵图/列表切换、创建/编辑/录分、自动生成参数、抽签与 CSV 导出行为保持不变。
+- 说明：原页面中未被模板使用的 `loading`、`getFormatDisplay` 已移除；抽签 CSV 文件输入的清空改由弹窗组件内部处理。
+- 门禁：tests 531 通过（在 `topic-votes` 的 481 基础上 +50）；lint 0 error / 973 warning（低于上一模块的 1007）；coverage 72.23% statements（`schedulePage.ts` 99.28% statements）；typecheck / format / build / validate:templates / prisma validate / smoke:prod 通过。
+
 ---
 
 ## 14. Decision Log
@@ -740,6 +753,8 @@ node scripts/smoke-prod.mjs
 | 2026-11-28 | Phase 5：`bot/index.vue` 1352 → 202 行；频道分组/状态/错误文案入 `app/utils/botPage.ts`，状态与操作入 `useBotPage`，模板拆为 10 个组件                                                          | 先补 38 个特征测试再拆分；同时消除页面内 20+ 处 `any`，并把重复的频道分组逻辑收敛为一处                                      | 页面行为/API 载荷不变；组件可独立测试；coverage 66.85% → 67.89%；lint warning 1062 → 1042；重复 onUnmounted 合并为一次清理 |
 | 2026-11-28 | Phase 5 第三模块：用户选定 `topic-votes.vue`；新建 `phase/5-topic-votes` 分支（基于已合并 result/bot 的 master）                                                                                | 该页面在默认补丁清单内，用户明确批准拆分；此前 result/bot 已合并，分支可直接从 master 切出                                   | 仅拆分 `topic-votes.vue`；后续仅剩 schedule.vue                                                                            |
 | 2026-11-28 | Phase 5：`topic-votes.vue` 1949 → 229 行；纯逻辑入 `app/utils/topicVotesPage.ts`，状态/操作入 `useTopicVotesPage`，模板拆为 10 个组件                                                           | 先补 50 个特征测试再拆分；同时消除页面内 30+ 处 `any`，并把 CSV/去重/汇总逻辑收敛为可测函数                                  | 页面行为/API 载荷不变；组件可独立测试；coverage 67.89% → 70.35%；lint warning 1042 → 1007                                  |
+| 2026-11-29 | Phase 5 第四模块：用户批准继续下一模块，完成 `schedule.vue`；新建 `phase/5-schedule` 分支                                                                                                       | 这是最后一个超大页面；按既定“先测试后拆分”流程执行，不修改赛制算法/Bot/计时核心                                              | 四个超大页面全部拆分完成；未改赛程生成算法与 API 契约                                                                      |
+| 2026-11-29 | Phase 5：`schedule.vue` 2663 → 280 行；纯逻辑入 `app/utils/schedulePage.ts`，状态/操作入 `useSchedulePage`，模板拆为 9 个组件                                                                   | 先补 50 个特征测试再拆分；同时移除未使用的 `loading`/`getFormatDisplay`，标签/分组/CSV 逻辑可独立测试                        | 页面行为/API 载荷不变；coverage 70.35% → 72.23%；lint warning 1007 → 973；`schedulePage.ts` 99.28% statements              |
 
 ---
 
