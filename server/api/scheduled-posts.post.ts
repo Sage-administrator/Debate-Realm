@@ -1,8 +1,8 @@
 // POST /api/scheduled-posts — 创建定时发布任务
-import { readBody } from 'h3'
 import { prisma } from '../lib/prisma'
 import { getUserFromEventWithSession } from '../utils/auth'
 import { computeNextRun, localToUtc } from '../lib/scheduler'
+import { CreateScheduledPostRequest } from '../../shared/schemas/scheduled-posts'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -12,19 +12,7 @@ export default defineEventHandler(async (event) => {
     }
     if (!user.teamId) throw createError({ statusCode: 400, message: '用户不属于任何团队' })
 
-    const body = await readBody<{
-      title: string
-      content: string
-      type?: string
-      channelId: string
-      tags?: string
-      pollOptions?: string[]
-      scheduleType: string
-      runAt?: string
-      timeHHMM?: string
-      weekday?: number
-      timezone?: string
-    }>(event)
+    const body = await validateBody(event, CreateScheduledPostRequest)
 
     const title = (body.title || '').trim()
     const content = (body.content || '').trim()

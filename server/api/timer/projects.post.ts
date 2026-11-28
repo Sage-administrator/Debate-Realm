@@ -1,10 +1,11 @@
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
+import { CreateTimerProjectRequest } from '../../../shared/schemas/timer'
 
 // POST /api/timer/projects — 创建新的计时器项目
 export default defineEventHandler(async (event) => {
   const payload = await getUserFromEventWithSession(event, prisma)
-  const body = await readBody(event)
+  const body = await validateBody(event, CreateTimerProjectRequest)
 
   const name = String(body.name || '新项目').trim()
   const title = String(body.title || '辩论赛').trim()

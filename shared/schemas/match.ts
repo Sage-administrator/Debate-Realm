@@ -70,7 +70,7 @@ export type DeleteMatchRequest = z.infer<typeof DeleteMatchRequest>
 // ── 提交赛果 ──
 
 export const SubmitResultRequest = z.object({
-  winner: z.string().min(1),
+  winner: z.enum(['A', 'B', 'draw']),
   scoreA: z.number().int(),
   scoreB: z.number().int(),
   bestDebaterA: z.string().nullable().optional(),
@@ -79,6 +79,36 @@ export const SubmitResultRequest = z.object({
   currentVersion: z.number().int().optional(),
 })
 export type SubmitResultRequest = z.infer<typeof SubmitResultRequest>
+
+// ── 恢复比赛 ──
+
+export const RestoreMatchRequest = z
+  .object({
+    currentVersion: z.number().int().optional(),
+  })
+  .partial()
+export type RestoreMatchRequest = z.infer<typeof RestoreMatchRequest>
+
+// ── 独立赛事 ──
+
+export const CreateStandaloneMatchRequest = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  venue: z.string().optional(),
+  scheduledAt: z.string().optional(),
+})
+export type CreateStandaloneMatchRequest = z.infer<typeof CreateStandaloneMatchRequest>
+
+export const UpdateStandaloneMatchRequest = z
+  .object({
+    name: z.string().min(1).optional(),
+    description: z.string().nullable().optional(),
+    venue: z.string().nullable().optional(),
+    status: z.string().optional(),
+    scheduledAt: z.string().nullable().optional(),
+  })
+  .partial()
+export type UpdateStandaloneMatchRequest = z.infer<typeof UpdateStandaloneMatchRequest>
 
 // ── 响应类型别名（比赛操作端点真实返回） ──
 
@@ -106,20 +136,49 @@ export type MatchResultSubmitResult = {
 
 // ── 评委评分 ──
 
+const ScoreDimension = z.object({
+  name: z.string().min(1),
+  score: z.number().min(0),
+})
+
+// 兼容历史客户端：judge.vue 曾把 dimensions 序列化为 JSON 字符串，
+// 且每项使用 { name, scoreA, scoreB }。这里统一归一化为 { name, score }。
+const normalizeScoreDimension = (item: unknown): unknown => {
+  if (!item || typeof item !== 'object') return item
+  const dimension = item as {
+    name?: unknown
+    score?: unknown
+    scoreA?: unknown
+    scoreB?: unknown
+  }
+  if (typeof dimension.score === 'number') {
+    return { name: dimension.name, score: dimension.score }
+  }
+  const scoreA = typeof dimension.scoreA === 'number' ? dimension.scoreA : 0
+  const scoreB = typeof dimension.scoreB === 'number' ? dimension.scoreB : 0
+  return { name: dimension.name, score: scoreA + scoreB }
+}
+
+const normalizeScoreDimensions = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(normalizeScoreDimension)
+  if (typeof value !== 'string') return value
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed) ? parsed.map(normalizeScoreDimension) : value
+  } catch {
+    return value
+  }
+}
+
 export const SubmitScoreRequest = z.object({
   matchId: ID,
   judgeName: z.string().min(1),
-  dimensions: z.array(
-    z.object({
-      name: z.string(),
-      score: z.number().int().min(0),
-    }),
-  ),
+  dimensions: z.preprocess(normalizeScoreDimensions, z.array(ScoreDimension).min(1)),
   reason: z.string().optional(),
   scoreTeamA: z.number().int(),
   scoreTeamB: z.number().int(),
-  winner: z.string(),
-  bestDebaterA: z.string().optional(),
-  bestDebaterB: z.string().optional(),
+  winner: z.enum(['teamA', 'teamB', 'draw']),
+  bestDebaterA: z.string().nullable().optional(),
+  bestDebaterB: z.string().nullable().optional(),
 })
 export type SubmitScoreRequest = z.infer<typeof SubmitScoreRequest>

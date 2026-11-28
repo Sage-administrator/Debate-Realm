@@ -1,6 +1,6 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
+import { ReviewRegistrationRequest } from '../../../../../shared/schemas/registration'
 
 // 管理端：审核（通过 / 拒绝）某条报名记录
 export default defineEventHandler(async (event) => {
@@ -10,13 +10,10 @@ export default defineEventHandler(async (event) => {
     const regId = getRouterParam(event, 'regId') as string
 
     // 2. 鉴权：系统管理员或该赛事所属团队的管理员才可审核
-    const { user, tournament } = await requireWriteTournament(event, prisma, id)
+    const { user } = await requireWriteTournament(event, prisma, id)
 
-    // 3. 读取请求体：action（approve/reject）+ 可选 reviewNote
-    const body = await readBody<{
-      action: 'approve' | 'reject'
-      reviewNote?: string
-    }>(event)
+    // 3. 读取并校验请求体：action（approve/reject）+ 可选 reviewNote
+    const body = await validateBody(event, ReviewRegistrationRequest)
 
     const { action, reviewNote } = body
 

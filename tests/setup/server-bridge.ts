@@ -12,18 +12,27 @@ import {
   getQuery,
   getRouterParam,
   readBody,
+  readFormData,
   readMultipartFormData,
   setCookie,
+  setResponseHeader,
+  setResponseStatus,
 } from 'h3'
+import { validateBody, validateQuery } from '../../server/utils/validate'
 
 const g = globalThis as unknown as Record<string, unknown>
 
 g.defineEventHandler = defineEventHandler
 g.createError = createError
 g.readBody = readBody
+g.readFormData = readFormData
 g.readMultipartFormData = readMultipartFormData
 g.getRouterParam = getRouterParam
 g.getQuery = getQuery
 g.getHeader = getHeader
 g.getCookie = getCookie
 g.setCookie = setCookie
+g.setResponseHeader = setResponseHeader
+g.setResponseStatus = setResponseStatus
+g.validateBody = validateBody
+g.validateQuery = validateQuery

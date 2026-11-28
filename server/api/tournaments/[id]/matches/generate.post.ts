@@ -7,7 +7,6 @@
 //   - 生成前可选择是否清空已有赛程（默认清空）
 // =====================================================================
 
-import { readBody } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
 import {
@@ -16,34 +15,16 @@ import {
   type GenerateOptions,
   type MatchInput,
 } from '../../../../utils/bracket-generator'
+import { GenerateMatchesRequest } from '../../../../../shared/schemas/tournament'
 
 export default defineEventHandler(async (event) => {
   try {
     // ── 1. 鉴权：登录 + 是赛事管理员 / 团队 owner ──
     const tournamentId = getRouterParam(event, 'id')!
-    const { tournament } = await requireWriteTournament(event, prisma, tournamentId)
+    await requireWriteTournament(event, prisma, tournamentId)
 
-    // ── 2. 解析请求体 ──
-    const body = await readBody<{
-      format: TournamentFormat
-      teams: Array<{ name: string; seed?: number }>
-      // 通用参数
-      seedMethod?: 'random' | 'rating' | 'name'
-      byeHandling?: 'auto' | 'manual'
-      // 循环赛
-      roundRobinMode?: 'single' | 'double'
-      // 双败淘汰
-      enableRevivalFinal?: boolean
-      // 瑞士制
-      rounds?: number
-      pairingAlgo?: 'standard' | 'simplified'
-      // 小组+淘汰赛
-      groupSize?: number
-      promotePerGroup?: number
-      knockoutFormat?: 'single_elimination'
-      // 操作参数
-      clearExisting?: boolean
-    }>(event)
+    // ── 2. 解析并校验请求体 ──
+    const body = await validateBody(event, GenerateMatchesRequest)
 
     const {
       format,

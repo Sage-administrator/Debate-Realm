@@ -1,45 +1,20 @@
-﻿import { readBody } from 'h3'
-import { prisma } from '../../lib/prisma'
+﻿import { prisma } from '../../lib/prisma'
 import { hashPassword } from '../../lib/jwt'
 import { requireRole } from '../../utils/auth'
+import { AdminCreateUserRequest } from '../../../shared/schemas/admin'
 
 export default defineEventHandler(async (event) => {
   try {
-    requireRole(event, 'system_admin')
+    await requireRole(event, 'system_admin')
 
-    const { username, password, role, mode, teamId } = await readBody<{
-      username: string
-      password: string
-      role: string
-      mode: string
-      teamId?: string
-    }>(event)
+    const { username, password, role, mode, teamId } = await validateBody(
+      event,
+      AdminCreateUserRequest,
+    )
 
-    if (!username || !password) {
-      throw createError({ statusCode: 400, message: '用户名和密码不能为空' })
-    }
+    // 用户名/密码/角色/模式的基础格式由共享 Schema 校验；
+    // 以下保留角色与模式的业务一致性校验。
 
-    // 验证用户名长度
-    if (username.length < 2) {
-      throw createError({ statusCode: 400, message: '用户名至少2个字符' })
-    }
-
-    // 验证密码长度
-    if (password.length < 6) {
-      throw createError({ statusCode: 400, message: '密码至少6位' })
-    }
-
-    // 验证角色
-    if (!['system_admin', 'admin', 'subaccount', 'individual'].includes(role)) {
-      throw createError({ statusCode: 400, message: '无效的角色' })
-    }
-
-    // 验证模式（新增 'system' 用于系统管理员）
-    if (!['qq_bot', 'team', 'individual', 'system'].includes(mode)) {
-      throw createError({ statusCode: 400, message: '无效的模式' })
-    }
-
-    // 验证模式与角色的一致性
     if (mode === 'individual' && role !== 'individual') {
       throw createError({ statusCode: 400, message: '个人模式只能选择个人用户角色' })
     }

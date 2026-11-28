@@ -5,6 +5,7 @@
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { getBotInstance } from '../../../lib/bot-ws'
+import { ArenaClaimRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -15,15 +16,10 @@ export default defineEventHandler(async (event) => {
     }
 
     // 安全：teamId 必填，确保用户属于团队（system_admin 也需指定目标团队）
-    const body = await readBody(event)
-    const { arenaId, roleId, userId, username, guildId } = body
-
-    if (!arenaId || !roleId || !userId || !username) {
-      throw createError({
-        statusCode: 400,
-        message: '缺少必要参数：arenaId、roleId、userId、username',
-      })
-    }
+    const { arenaId, roleId, userId, username, guildId } = await validateBody(
+      event,
+      ArenaClaimRequest,
+    )
 
     // 越权修复：必须校验 arena.teamId === currentUser.teamId，
     // 否则任意团队 admin 可对其他团队的赛场创建认领记录（横向越权）

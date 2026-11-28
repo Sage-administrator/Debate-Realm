@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { createError } from 'h3'
 import type { JWTPayload } from './auth'
-import { getUserFromEvent } from './auth'
+import { getUserFromEventWithSession } from './auth'
 import type { PrismaClient, Tournament, Team } from '../lib/generated/client'
 
 /**
@@ -50,7 +50,8 @@ async function fetchTournamentWithAuth(
   prisma: PrismaClient,
   tournamentId: string,
 ): Promise<{ user: JWTPayload; tournament: Tournament & { team: Team } }> {
-  const user = getUserFromEvent(event)
+  // 使用带 tokenVersion 校验的解析：被踢下线/已注销的旧令牌不得继续访问
+  const user = await getUserFromEventWithSession(event, prisma)
   const tournament = await prisma.tournament.findUnique({
     where: { id: tournamentId },
     include: { team: true },

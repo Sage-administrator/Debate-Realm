@@ -11,6 +11,7 @@ import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { allowRoleSpeak, denyRoleSpeak, logPermissionChange } from '../../../lib/bot-permissions'
+import { ApplyStagePermissionsRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -25,17 +26,9 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: '用户不属于任何团队' })
     }
 
-    const body = await readBody(event)
-    const { channelId, targetRoles } = body as { channelId?: string; targetRoles?: string[] }
+    const { channelId, targetRoles } = await validateBody(event, ApplyStagePermissionsRequest)
 
-    if (!channelId) {
-      throw createError({ statusCode: 400, message: '缺少 channelId 参数' })
-    }
-
-    // targetRoles 校验：必须是字符串数组（可为空，表示默认权限）
-    if (targetRoles !== undefined && !Array.isArray(targetRoles)) {
-      throw createError({ statusCode: 400, message: 'targetRoles 必须是字符串数组' })
-    }
+    // targetRoles 由 Schema 校验为字符串数组（缺省表示默认权限）
     // 归一化：去空白、去 ·，与赛场身份组 label 对齐
     const allowSet = new Set(
       (targetRoles || []).map((r: string) => (r || '').replace(/[·\s]/g, '')).filter(Boolean),

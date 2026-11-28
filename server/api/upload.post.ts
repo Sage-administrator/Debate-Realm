@@ -1,122 +1,118 @@
-// 文件上传 API 端点
+// 文件上传 API 端点（Phase 2 加固）
 // 功能：
 // - 接收上传的图片/音频文件
-// - 将文件保存到 public/uploads 文件夹
-// - 返回文件的相对路径，供前端保存到数据库
+// - 通过文件魔数识别真实类型，拒绝 SVG/HTML 等可执行内容
+// - 文件名由服务端生成，不保留用户提供的扩展名
+// - 将文件保存到 UPLOAD_DIR（默认 public/uploads）
 // 权限：需要登录才能上传文件
 
-import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import fs from 'node:fs/promises'
 import path from 'node:path'
+import { getHeader } from 'h3'
 import { prisma } from '../lib/prisma'
 import { getUserFromEventWithSession } from '../utils/auth'
+import {
+  detectUploadType,
+  isDeclaredTypeCompatible,
+  maxUploadBytes,
+  resolveUploadFolder,
+} from '../utils/upload'
+
+const UPLOAD_URL_PREFIX = '/uploads'
+
+/** 上传根目录：默认 <cwd>/public/uploads，可通过 UPLOAD_DIR 覆盖（需由静态服务映射到 /uploads） */
+function resolveUploadBaseDir(): string {
+  const configured = process.env.UPLOAD_DIR?.trim()
+  return configured ? path.resolve(configured) : path.join(process.cwd(), 'public', 'uploads')
+}
 
 export default defineEventHandler(async (event) => {
   try {
-    // 鉴权：必须登录才能上传文件
+    // 鉴权：必须登录且会话有效才能上传文件
     await getUserFromEventWithSession(event, prisma)
 
-    // 解析 multipart/form-data 请求体
-    const formData = await readFormData(event)
-    const file = formData.get('file') as File | null
-    const folder = formData.get('folder') as string | null // 可选的子文件夹：images / audio / logos
-
-    if (!file) {
-      throw createError({
-        statusCode: 400,
-        message: '未找到上传的文件',
-      })
+    // 在读取 multipart 之前先按 Content-Length 拦截超大请求，
+    // 避免先把整个请求体缓冲进内存/临时文件再拒绝（10MB 文件 + 1MB multipart 余量）。
+    const maxSize = maxUploadBytes()
+    const declaredLength = Number(getHeader(event, 'content-length') || 0)
+    if (Number.isFinite(declaredLength) && declaredLength > maxSize + 1024 * 1024) {
+      throw createError({ statusCode: 413, message: '文件大小超过限制（最大10MB）' })
     }
 
-    // 验证文件类型和大小
-    const validImageTypes = [
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/gif',
-      'image/webp',
-      'image/svg+xml',
-    ]
-    const validAudioTypes = [
-      'audio/mpeg',
-      'audio/mp3',
-      'audio/wav',
-      'audio/ogg',
-      'audio/webm',
-      'audio/x-wav',
-    ]
-    const maxSize = 10 * 1024 * 1024 // 10MB 限制
+    const formData = await readFormData(event)
+    const file = formData.get('file')
+    const folder = formData.get('folder')
+
+    if (!file || typeof file === 'string') {
+      throw createError({ statusCode: 400, message: '未找到上传的文件' })
+    }
 
     if (file.size > maxSize) {
+      throw createError({ statusCode: 400, message: '文件大小超过限制（最大10MB）' })
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer())
+    if (buffer.byteLength === 0) {
+      throw createError({ statusCode: 400, message: '不能上传空文件' })
+    }
+    // 不信任客户端声明的 size，二次校验真实字节数
+    if (buffer.byteLength > maxSize) {
+      throw createError({ statusCode: 400, message: '文件大小超过限制（最大10MB）' })
+    }
+
+    const detected = detectUploadType(buffer)
+    if (!detected) {
       throw createError({
         statusCode: 400,
-        message: '文件大小超过限制（最大10MB）',
+        message: '不支持的文件类型（仅支持 PNG/JPEG/GIF/WEBP 图片与 MP3/WAV/OGG/WEBM 音频）',
       })
     }
-
-    const fileType = file.type
-    const isImage = validImageTypes.includes(fileType)
-    const isAudio = validAudioTypes.includes(fileType)
-
-    if (!isImage && !isAudio) {
-      throw createError({
-        statusCode: 400,
-        message: '不支持的文件类型（仅支持图片和音频文件）',
-      })
+    if (!isDeclaredTypeCompatible(file.type || '', detected)) {
+      throw createError({ statusCode: 400, message: '文件类型与内容不匹配，已拒绝上传' })
     }
 
-    // 确定存储路径
-    const rootDir = process.cwd()
-    const uploadBaseDir = path.join(rootDir, 'public', 'uploads')
-    let targetDir = uploadBaseDir
-
-    // 根据 folder 参数或文件类型确定子文件夹
-    if (folder === 'images' || folder === 'logos' || folder === 'audio') {
-      targetDir = path.join(uploadBaseDir, folder)
-    } else if (isImage) {
-      targetDir = path.join(uploadBaseDir, 'images')
-    } else if (isAudio) {
-      targetDir = path.join(uploadBaseDir, 'audio')
+    const targetFolder = resolveUploadFolder(
+      typeof folder === 'string' ? folder : null,
+      detected.kind,
+    )
+    if (!targetFolder) {
+      throw createError({ statusCode: 400, message: '上传目录无效或与文件类型不匹配' })
     }
 
-    // 确保目录存在
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true })
-    }
+    const uploadBaseDir = resolveUploadBaseDir()
+    const targetDir = path.join(uploadBaseDir, targetFolder)
+    await fs.mkdir(targetDir, { recursive: true })
 
-    // 生成唯一文件名（避免命名冲突）
-    const originalName = file.name || 'upload'
-    const ext = path.extname(originalName) || (isImage ? '.png' : '.mp3')
-    const baseName = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, '_')
-    const timeStamp = Date.now()
-    const fileName = `${baseName}_${timeStamp}${ext}`
+    // 文件名完全由服务端生成：UUID + 识别出的扩展名
+    const fileName = `${randomUUID()}${detected.ext}`
     const filePath = path.join(targetDir, fileName)
-
-    // 将文件内容转换为 Buffer 并保存
-    const arrayBuffer = await file.arrayBuffer()
-    const buffer = Buffer.from(arrayBuffer)
-    fs.writeFileSync(filePath, buffer)
-
-    // 计算相对路径（相对于 public 目录，用于前端访问）
-    // 例如：/uploads/images/example_1234567890.png
-    const relativePath = path
-      .join('uploads', path.relative(uploadBaseDir, filePath))
-      .replace(/\\/g, '/') // 确保 Windows 路径也使用正斜杠
+    await fs.writeFile(filePath, buffer, { flag: 'wx' })
 
     return {
       success: true,
       data: {
-        path: `/${relativePath}`, // 返回可直接访问的 URL 路径
+        path: `${UPLOAD_URL_PREFIX}/${targetFolder}/${fileName}`,
         fileName,
-        originalName,
-        size: file.size,
-        type: fileType,
+        originalName: file.name || null,
+        size: buffer.byteLength,
+        type: detected.mime,
       },
     }
-  } catch (error: any) {
-    console.error('[Upload API] 文件上传失败:', error)
+  } catch (error) {
+    const err = error as { statusCode?: number; message?: string; statusMessage?: string }
+    // multipart 解析失败属于客户端请求错误，不应返回 500
+    const isParseError =
+      !err.statusCode && (error instanceof TypeError || error instanceof SyntaxError)
+    const statusCode = err.statusCode || (isParseError ? 400 : 500)
+    if (statusCode >= 500) {
+      console.error('[Upload API] 文件上传失败:', error)
+    }
     throw createError({
-      statusCode: error.statusCode || 500,
-      message: error.message || error.statusMessage || '文件上传失败',
+      statusCode,
+      message: isParseError
+        ? '上传请求格式无效'
+        : err.message || err.statusMessage || '文件上传失败',
     })
   }
 })

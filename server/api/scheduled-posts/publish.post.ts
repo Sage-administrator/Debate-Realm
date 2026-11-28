@@ -1,30 +1,21 @@
 // POST /api/scheduled-posts/publish — WorkBuddy 自动化主链路：生成内容后直接发帖（服务令牌鉴权）
 // 不经过 ScheduledPost 记录，立即发到指定 QQ 频道；最小实现，暂不写历史。
-import { readBody, createError } from 'h3'
+import { createError } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { requireServiceToken } from '../../utils/auth'
 import { postForumThread, sendChannelMessage, type BotConfig } from '../../lib/bot-ws'
 import { buildForumContent } from '../../lib/scheduler'
+import { PublishPostRequest } from '../../../shared/schemas/scheduled-posts'
 
 export default defineEventHandler(async (event) => {
   // 服务令牌鉴权（与用户会话令牌隔离）
   const team = await requireServiceToken(event, prisma)
 
-  const body = await readBody<{
-    channelId?: string
-    title?: string
-    content?: string
-    type?: string
-    tags?: string | null
-    pollOptions?: string | null
-  }>(event)
+  const body = await validateBody(event, PublishPostRequest)
 
   const { channelId, title, content, tags, pollOptions } = body
 
-  // 基础字段校验
-  if (!channelId || !title || !content) {
-    throw createError({ statusCode: 400, message: 'channelId/title/content 必填' })
-  }
+  // channelId/title/content 必填由共享 Schema 校验
 
   // Bot 凭证校验（论坛发帖仅私域机器人可用）
   if (!team.botAppId || !team.botAppSecret) {

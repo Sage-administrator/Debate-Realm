@@ -1,18 +1,15 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
+import { CreateMatchRequest } from '../../../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
     const user = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'id')!
-    const { round, orderNum, teamA, teamB, scheduledAt } = await readBody<{
-      round: string
-      orderNum: number
-      teamA?: string
-      teamB?: string
-      scheduledAt?: string
-    }>(event)
+    const { round, orderNum, teamA, teamB, scheduledAt } = await validateBody(
+      event,
+      CreateMatchRequest,
+    )
 
     if (!round || orderNum === undefined)
       throw createError({ statusCode: 400, message: '轮次和顺序不能为空' })

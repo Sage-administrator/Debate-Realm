@@ -76,7 +76,7 @@ const bracketMatches = computed(() => {
     scoreA: m.scoreA,
     scoreB: m.scoreB,
     winner: m.winner,
-    status: m.status === 'ongoing' ? 'running' : m.status,
+    status: m.status === 'in_progress' ? 'running' : m.status,
   }))
 })
 
@@ -84,7 +84,7 @@ const bracketMatches = computed(() => {
 const statusStats = computed(() => {
   const total = matches.value.length
   const finished = matches.value.filter((m) => m.status === 'finished').length
-  const ongoing = matches.value.filter((m) => m.status === 'ongoing').length
+  const ongoing = matches.value.filter((m) => m.status === 'in_progress').length
   const pending = matches.value.filter((m) => m.status === 'pending').length
   return { total, finished, ongoing, pending }
 })
@@ -108,7 +108,7 @@ const getStatusColor = (status: string) => {
   switch (status) {
     case 'finished':
       return 'bg-[var(--color-success-bg)] text-[var(--color-accent-success)]'
-    case 'ongoing':
+    case 'in_progress':
       return 'bg-[var(--color-warning-bg)] text-[var(--color-accent-warning)]'
     default:
       return 'bg-[var(--color-bg-tertiary)] text-[var(--color-text-muted)]'
@@ -131,7 +131,7 @@ const getStatusText = (status: string) => {
   switch (status) {
     case 'finished':
       return '已结束'
-    case 'ongoing':
+    case 'in_progress':
       return '进行中'
     default:
       return '待进行'
@@ -232,7 +232,7 @@ const getStatusText = (status: string) => {
                 'relative p-4 rounded-xl border-2 transition-all duration-300',
                 match.status === 'finished'
                   ? 'border-[var(--color-accent-success)] bg-[var(--color-success-bg)]'
-                  : match.status === 'ongoing'
+                  : match.status === 'in_progress'
                     ? 'border-[var(--color-accent-warning)] bg-[var(--color-warning-bg)]'
                     : 'border-[var(--color-border)] bg-[var(--color-bg-secondary)]',
               ]"

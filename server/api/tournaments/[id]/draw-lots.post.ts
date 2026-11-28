@@ -23,11 +23,11 @@
 //        - 更新 Match.topic 和 Match.affirmativeSide
 // =====================================================================
 
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { canWriteTournament } from '../../../utils/tournament-auth'
 import { runDrawLots } from '../../../utils/bracket-generator'
+import { DrawLotsRequest } from '../../../../shared/schemas/tournament'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -36,12 +36,7 @@ export default defineEventHandler(async (event) => {
     const user = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'id')!
 
-    const body = await readBody<{
-      drawType: 'groups' | 'topics_sides' | 'all'
-      groupCount?: number
-      topicPool?: { pro: string; con: string }[]
-      bestDebaterMode?: 'both' | 'winner_only'
-    }>(event)
+    const body = await validateBody(event, DrawLotsRequest)
 
     const drawType = body.drawType || 'all'
 

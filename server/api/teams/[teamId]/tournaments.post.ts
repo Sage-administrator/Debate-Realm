@@ -1,25 +1,20 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { generateShortId } from '../../../utils/id'
 import { notifyTournamentCreate } from '../../../lib/bot-notifications'
+import { CreateTournamentRequest } from '../../../../shared/schemas/tournament'
 
 export default defineEventHandler(async (event) => {
   try {
     // 修复：使用 getUserFromEventWithSession 校验 tokenVersion
     const user = await getUserFromEventWithSession(event, prisma)
     const teamId = getRouterParam(event, 'teamId')!
-    const { name, description, format, scheduledAt, venue, teams, judges } = await readBody<{
-      name: string
-      description?: string
-      format?: string // format 非必填：赛程页可选择
-      scheduledAt?: string
-      venue?: string
-      teams?: string[]
-      judges?: string[]
-    }>(event)
+    const { name, description, format, scheduledAt, venue, teams, judges } = await validateBody(
+      event,
+      CreateTournamentRequest,
+    )
 
-    if (!name) throw createError({ statusCode: 400, message: '赛事名称不能为空' })
+    // 名称/赛制格式由共享 Schema 校验；旧版赛制值仍被 TournamentFormatInput 接受
     // 允许的赛制值；空值时默认为 ''（用户将在赛程页选择具体赛制）
     const validFormats = [
       '',

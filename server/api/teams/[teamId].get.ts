@@ -1,8 +1,16 @@
 import { prisma } from '../../lib/prisma'
+import { getUserFromEventWithSession } from '../../utils/auth'
+import { canReadTeam, canSeeUserContact } from '../../utils/team-auth'
 
 export default defineEventHandler(async (event) => {
   try {
     const id = getRouterParam(event, 'teamId')!
+    const user = await getUserFromEventWithSession(event, prisma)
+
+    // 先取团队再判定权限：匿名返回 401，跨团队统一 403（不泄露团队是否存在）
+    if (!canReadTeam(user, id)) {
+      throw createError({ statusCode: 403, message: '无权限查看此团队' })
+    }
 
     const team = await prisma.team.findUnique({
       where: { id },
@@ -36,7 +44,8 @@ export default defineEventHandler(async (event) => {
         userId: m.userId,
         username: m.user.username,
         nickname: m.user.nickname,
-        email: m.user.email,
+        // 邮箱属于敏感字段：仅本人或 system_admin 可见
+        email: canSeeUserContact(user, m.userId) ? m.user.email : null,
         avatar: m.user.avatar,
         role: m.user.role,
       })),
@@ -44,8 +53,9 @@ export default defineEventHandler(async (event) => {
       tournaments: team.tournaments,
       createdAt: team.createdAt,
     }
-  } catch (error: any) {
-    if (error.statusCode) throw error
+  } catch (error) {
+    const err = error as { statusCode?: number }
+    if (err.statusCode) throw error
     console.error('Get team error:', error)
     throw createError({ statusCode: 500, message: '获取团队详情失败' })
   }

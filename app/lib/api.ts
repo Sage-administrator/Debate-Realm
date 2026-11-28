@@ -163,6 +163,7 @@ export function useApi() {
     changePassword: (body: ChangePasswordRequest) => put('/api/auth/password', t(), body),
     updateProfile: (body: UpdateProfileRequest) => put('/api/auth/profile', t(), body),
     terminateOthers: () => post('/api/auth/terminate-others', t()),
+    logout: () => post('/api/auth/logout', t()),
   }
 
   // ============================================================

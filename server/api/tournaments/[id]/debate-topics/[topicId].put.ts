@@ -1,6 +1,6 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
+import { UpdateDebateTopicRequest } from '../../../../../shared/schemas/debate-topics'
 
 // 管理端：更新辩题库条目
 export default defineEventHandler(async (event) => {
@@ -9,12 +9,7 @@ export default defineEventHandler(async (event) => {
     const topicId = getRouterParam(event, 'topicId') as string
     await requireWriteTournament(event, prisma, id)
 
-    const body = await readBody<{
-      affirmative?: string
-      negative?: string
-      category?: string
-      note?: string
-    }>(event)
+    const body = await validateBody(event, UpdateDebateTopicRequest)
 
     const existing = await prisma.debateTopic.findFirst({
       where: { id: topicId, tournamentId: id },

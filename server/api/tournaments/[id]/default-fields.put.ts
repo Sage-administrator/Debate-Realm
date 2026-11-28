@@ -4,6 +4,7 @@ import { createError } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { requireWriteTournament } from '../../../utils/tournament-auth'
 import { DEFAULT_FIELDS } from '../../../utils/default-fields'
+import { DefaultFieldsRequest } from '../../../../shared/schemas/tournament-settings'
 
 // 允许配置的默认字段 key 列表
 const ALLOWED_FIELD_KEYS = DEFAULT_FIELDS.map((f) => f.fieldKey)
@@ -16,11 +17,8 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) throw createError({ statusCode: 400, message: '缺少赛事ID' })
 
-  // 2. 读取请求体
-  const body = await readBody(event)
-  if (!body || !Array.isArray(body.fields)) {
-    throw createError({ statusCode: 400, message: '缺少 fields 数组' })
-  }
+  // 2. 读取并校验请求体
+  const body = await validateBody(event, DefaultFieldsRequest)
 
   // 3. 权限校验
   await requireWriteTournament(event, prisma, id)
@@ -31,7 +29,8 @@ export default defineEventHandler(async (event) => {
     if (!field || !field.fieldKey || !ALLOWED_FIELD_KEYS.includes(field.fieldKey)) {
       continue // 跳过不合法的字段
     }
-    const appliesTo = VALID_APPLIES_TO.includes(field.appliesTo) ? field.appliesTo : 'both'
+    const appliesTo =
+      field.appliesTo && VALID_APPLIES_TO.includes(field.appliesTo) ? field.appliesTo : 'both'
     const required = typeof field.required === 'boolean' ? field.required : false
     config[field.fieldKey] = { appliesTo, required }
   }

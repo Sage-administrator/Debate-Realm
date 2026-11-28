@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest'
-import { dedupeTrimmedStrings, formatDeviceInfo, safeJsonParse } from '../../../server/utils/common'
+import { afterEach, describe, it, expect } from 'vitest'
+import {
+  dedupeTrimmedStrings,
+  formatDeviceInfo,
+  getClientIp,
+  isTrustProxyEnabled,
+  safeJsonParse,
+} from '../../../server/utils/common'
+import { createTestEvent } from '../../helpers/test-event'
 
 describe('dedupeTrimmedStrings', () => {
   it('should deduplicate and trim strings', () => {
@@ -38,6 +45,38 @@ describe('formatDeviceInfo', () => {
   it('should detect Edge', () => {
     const ua = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Edg/120.0'
     expect(formatDeviceInfo(ua)).toBe('Edge on Windows')
+  })
+})
+
+describe('getClientIp / TRUST_PROXY', () => {
+  const original = process.env.TRUST_PROXY
+
+  afterEach(() => {
+    if (original === undefined) delete process.env.TRUST_PROXY
+    else process.env.TRUST_PROXY = original
+  })
+
+  function eventWithClient(xff: string, remoteAddress: string) {
+    const { event } = createTestEvent({ headers: { 'x-forwarded-for': xff } })
+    Object.assign(event.node.req, { socket: { remoteAddress } })
+    return event
+  }
+
+  it('默认不信任 X-Forwarded-For，使用 socket 地址', () => {
+    delete process.env.TRUST_PROXY
+    expect(isTrustProxyEnabled()).toBe(false)
+    expect(getClientIp(eventWithClient('1.1.1.1', '10.0.0.5'))).toBe('10.0.0.5')
+  })
+
+  it('TRUST_PROXY=true 时使用 XFF 最左值', () => {
+    process.env.TRUST_PROXY = 'true'
+    expect(isTrustProxyEnabled()).toBe(true)
+    expect(getClientIp(eventWithClient('1.1.1.1, 10.0.0.5', '10.0.0.5'))).toBe('1.1.1.1')
+  })
+
+  it('无 socket 地址时回退 127.0.0.1', () => {
+    delete process.env.TRUST_PROXY
+    expect(getClientIp(createTestEvent({}).event)).toBe('127.0.0.1')
   })
 })
 

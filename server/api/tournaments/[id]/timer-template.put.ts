@@ -1,13 +1,13 @@
 // 保存赛事的计时器环节模板
 import { prisma } from '../../../lib/prisma'
 import { requireWriteTournament } from '../../../utils/tournament-auth'
+import { TimerTemplate } from '../../../../shared/schemas/timer'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) throw createError({ statusCode: 400, message: '缺少赛事ID' })
 
-  const body = await readBody<{ phases: string }>(event)
-  if (!body.phases) throw createError({ statusCode: 400, message: '缺少phases参数' })
+  const body = await validateBody(event, TimerTemplate)
 
   // 验证 JSON 合法性
   try {

@@ -8,9 +8,14 @@ import { describe, it, expect } from 'vitest'
 import { prisma } from '../../../server/lib/prisma'
 import { createUser, TEST_PASSWORD } from '../../fixtures/db'
 import { createTestEvent } from '../../helpers/test-event'
-import { getUserFromEventWithSession, KICKED_MESSAGE } from '../../../server/utils/auth'
+import {
+  getUserFromEventWithSession,
+  KICKED_MESSAGE,
+  requireRole,
+} from '../../../server/utils/auth'
 import loginHandler from '../../../server/api/auth/login.post'
 import confirmLoginHandler from '../../../server/api/auth/confirm-login.post'
+import logoutHandler from '../../../server/api/auth/logout.post'
 
 interface LoginResponse {
   token: string
@@ -165,5 +170,128 @@ describe('auth: 登录 / 确认登录 / 踢下线', () => {
 
     const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
     expect(fresh.tokenVersion).toBe(0)
+  })
+})
+
+describe('auth: 注销会话生命周期', () => {
+  it('注销后旧 token 立即失效、会话标记为已注销，再次登录不再需要确认', async () => {
+    const user = await createUser(prisma, { username: 'auth-logout' })
+
+    const loggedIn = (await loginHandler(
+      createTestEvent({
+        body: { username: user.username, password: TEST_PASSWORD },
+        headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0.0.0' },
+      }).event,
+    )) as LoginResponse
+
+    const { event, getResponseHeader } = createTestEvent({
+      body: {},
+      headers: { authorization: `Bearer ${loggedIn.token}` },
+    })
+    const result = (await logoutHandler(event)) as { success: boolean }
+
+    expect(result.success).toBe(true)
+    expect(getResponseHeader('set-cookie')).toContain('auth_token=')
+    // 清除 Cookie 必须使用 Max-Age=0/过期时间
+    expect(getResponseHeader('set-cookie')).toMatch(/auth_token=;.*Max-Age=0/i)
+
+    // 旧 token 因 tokenVersion 递增而失效
+    await expectHttpStatus(
+      getUserFromEventWithSession(
+        createTestEvent({ headers: { authorization: `Bearer ${loggedIn.token}` } }).event,
+        prisma,
+      ),
+      401,
+    )
+    // 角色守卫同样必须拒绝已注销令牌（避免管理员接口继续可用）
+    await expectHttpStatus(
+      requireRole(
+        createTestEvent({ headers: { authorization: `Bearer ${loggedIn.token}` } }).event,
+        'admin',
+      ),
+      401,
+    )
+
+    const session = await prisma.userLoginSession.findUniqueOrThrow({
+      where: { id: loggedIn.sessionId },
+    })
+    expect(session.isActive).toBe(false)
+    expect(session.loggedOutAt).toBeTruthy()
+
+    // 再次登录：没有活跃会话，不应再弹“其他设备在线”
+    const again = (await loginHandler(
+      createTestEvent({
+        body: { username: user.username, password: TEST_PASSWORD },
+      }).event,
+    )) as LoginResponse
+    expect(again.needConfirm).toBe(false)
+    expect(again.token).toBeTruthy()
+    expect(again.token).not.toBe(loggedIn.token)
+  })
+
+  it('登录时清理 tokenVersion 落后的残留活跃会话，避免 needConfirm 误报', async () => {
+    const user = await createUser(prisma, { username: 'auth-stale-session' })
+
+    // 模拟历史遗留：会话仍为活跃，但 tokenVersion 落后于用户当前版本
+    const stale = await prisma.userLoginSession.create({
+      data: {
+        userId: user.id,
+        tokenVersion: 0,
+        deviceInfo: '旧设备',
+        isActive: true,
+      },
+    })
+    await prisma.user.update({ where: { id: user.id }, data: { tokenVersion: 3 } })
+
+    const result = (await loginHandler(
+      createTestEvent({
+        body: { username: user.username, password: TEST_PASSWORD },
+      }).event,
+    )) as LoginResponse
+
+    expect(result.needConfirm).toBe(false)
+    expect(result.token).toBeTruthy()
+
+    const cleaned = await prisma.userLoginSession.findUniqueOrThrow({ where: { id: stale.id } })
+    expect(cleaned.isActive).toBe(false)
+    expect(cleaned.loggedOutAt).toBeTruthy()
+  })
+
+  it('连续失败达到阈值后返回 429，即使之后输入正确密码也被暂时拒绝', async () => {
+    const user = await createUser(prisma, { username: 'auth-rate-limit' })
+
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await expectHttpStatus(
+        loginHandler(
+          createTestEvent({
+            body: { username: user.username, password: 'wrong-password' },
+          }).event,
+        ),
+        401,
+      )
+    }
+
+    const denied = createTestEvent({
+      body: { username: user.username, password: 'wrong-password' },
+    })
+    await expectHttpStatus(loginHandler(denied.event), 429)
+    expect(denied.getResponseHeader('retry-after')).toBeTruthy()
+
+    await expectHttpStatus(
+      loginHandler(
+        createTestEvent({
+          body: { username: user.username, password: TEST_PASSWORD },
+        }).event,
+      ),
+      429,
+    )
+  })
+
+  it('未登录或令牌失效时注销仍返回成功并清除 Cookie（幂等）', async () => {
+    const { event, getResponseHeader } = createTestEvent({ body: {} })
+    const result = (await logoutHandler(event)) as { success: boolean }
+
+    expect(result.success).toBe(true)
+    expect(getResponseHeader('set-cookie')).toContain('auth_token=')
   })
 })

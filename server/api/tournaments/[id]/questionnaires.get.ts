@@ -1,5 +1,6 @@
 import { prisma } from '../../../lib/prisma'
 import { requireReadTournament } from '../../../utils/tournament-auth'
+import { QueryQuestionnairesParams } from '../../../../shared/schemas/questionnaires'
 
 // 安全解析 JSON 字符串，避免历史脏数据导致整个接口失败。
 function safeParse(value: string | null) {
@@ -18,9 +19,9 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') as string
     await requireReadTournament(event, prisma, id)
 
-    const query = getQuery(event)
-    const sourceType = typeof query.sourceType === 'string' ? query.sourceType : undefined
-    const status = typeof query.status === 'string' ? query.status : undefined
+    const query = validateQuery(event, QueryQuestionnairesParams)
+    const sourceType = query.sourceType
+    const status = query.status
 
     const where: Record<string, any> = { tournamentId: id }
     if (sourceType) where.sourceType = sourceType

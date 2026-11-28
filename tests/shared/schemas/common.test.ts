@@ -221,13 +221,19 @@ describe('match schemas', () => {
 
   describe('SubmitResultRequest', () => {
     it('should accept valid result', () => {
-      expect(SubmitResultRequest.safeParse({ winner: 'T1', scoreA: 3, scoreB: 0 }).success).toBe(
+      expect(SubmitResultRequest.safeParse({ winner: 'A', scoreA: 3, scoreB: 0 }).success).toBe(
         true,
       )
     })
 
     it('should reject empty winner', () => {
       expect(SubmitResultRequest.safeParse({ winner: '', scoreA: 3, scoreB: 0 }).success).toBe(
+        false,
+      )
+    })
+
+    it('should reject unknown winner', () => {
+      expect(SubmitResultRequest.safeParse({ winner: 'T1', scoreA: 3, scoreB: 0 }).success).toBe(
         false,
       )
     })
@@ -244,9 +250,31 @@ describe('match schemas', () => {
         ],
         scoreTeamA: 175,
         scoreTeamB: 180,
-        winner: 'T2',
+        winner: 'teamA',
       }
       expect(SubmitScoreRequest.safeParse(valid).success).toBe(true)
+    })
+
+    it('should normalize legacy dimensions JSON string with scoreA/scoreB', () => {
+      const legacy = {
+        matchId: 'm1',
+        judgeName: '评委A',
+        dimensions: JSON.stringify([
+          { name: '论点', scoreA: 90, scoreB: 88 },
+          { name: '表达', scoreA: 85, scoreB: 86 },
+        ]),
+        scoreTeamA: 175,
+        scoreTeamB: 174,
+        winner: 'teamA',
+      }
+      const parsed = SubmitScoreRequest.safeParse(legacy)
+      expect(parsed.success).toBe(true)
+      if (parsed.success) {
+        expect(parsed.data.dimensions).toEqual([
+          { name: '论点', score: 178 },
+          { name: '表达', score: 171 },
+        ])
+      }
     })
 
     it('should reject negative score', () => {
@@ -256,7 +284,7 @@ describe('match schemas', () => {
         dimensions: [{ name: '论点', score: -1 }],
         scoreTeamA: 175,
         scoreTeamB: 180,
-        winner: 'T2',
+        winner: 'teamA',
       }
       expect(SubmitScoreRequest.safeParse(invalid).success).toBe(false)
     })
@@ -341,6 +369,38 @@ describe('timer schemas', () => {
           positiveDuration: 240,
           negativeDuration: 240,
           speaker: '正方一辩',
+        }).success,
+      ).toBe(true)
+    })
+
+    it('should accept serializeStage shape (array multi-select fields) and keep allowedRoles', () => {
+      const parsed = TimerStage.safeParse({
+        id: 'stage-1',
+        name: '自由辩论',
+        duration: 240,
+        type: 'free_debate',
+        orderIndex: 2,
+        allowedRoles: ['正方一辩', '反方一辩'],
+        positiveSpeakers: ['正方一辩', '正方二辩'],
+        negativeSpeakers: ['反方一辩', '反方二辩'],
+        responders: ['正方一辩'],
+        speakers: ['正方一辩'],
+        enabled: true,
+      })
+      expect(parsed.success).toBe(true)
+      if (parsed.success) {
+        expect(parsed.data.allowedRoles).toEqual(['正方一辩', '反方一辩'])
+        expect(parsed.data.positiveSpeakers).toEqual(['正方一辩', '正方二辩'])
+      }
+    })
+
+    it('should accept legacy stage type for backward compatibility', () => {
+      expect(
+        TimerStage.safeParse({
+          name: '旧环节',
+          duration: 60,
+          type: 'dual-timer',
+          orderIndex: 0,
         }).success,
       ).toBe(true)
     })

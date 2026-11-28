@@ -2,12 +2,11 @@
 // 鉴权：用户会话令牌 + admin/system_admin 角色。仅此一次返回明文令牌。
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../../lib/prisma'
-import { getUserFromEventWithSession, requireRole } from '../../utils/auth'
+import { requireRole } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
   try {
-    const user = await getUserFromEventWithSession(event, prisma)
-    requireRole(event, 'admin', 'system_admin')
+    const user = await requireRole(event, 'admin', 'system_admin')
 
     const teamId = user.teamId
     if (!teamId) throw createError({ statusCode: 400, message: '用户不属于任何团队' })

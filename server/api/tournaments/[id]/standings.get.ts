@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════════
 import { prisma } from '../../../lib/prisma'
 import { canReadTournament } from '../../../utils/tournament-auth'
-import { getUserFromEvent } from '../../../utils/auth'
+import { getUserFromEventWithSession } from '../../../utils/auth'
 import type { JWTPayload } from '../../../utils/auth'
 
 export default defineEventHandler(async (event) => {
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     if (!tournament.isPublic) {
       let user: JWTPayload | null = null
       try {
-        user = getUserFromEvent(event)
+        user = await getUserFromEventWithSession(event, prisma)
       } catch {
         // 未登录用户访问非公开赛事，返回 404 避免暴露赛事存在
         throw createError({ statusCode: 404, message: '赛事不存在' })
@@ -67,9 +67,9 @@ export default defineEventHandler(async (event) => {
           status: true,
         },
       }),
-      // 3. 评分数据（最佳辩手 + 评委统计共用）
+      // 3. 评分数据（最佳辩手 + 评委统计共用），软删除比赛的评分不计入
       prisma.matchScore.findMany({
-        where: { tournamentId },
+        where: { tournamentId, match: { deletedAt: null } },
         select: {
           bestDebaterA: true,
           bestDebaterB: true,
@@ -91,8 +91,10 @@ export default defineEventHandler(async (event) => {
     let pendingMatches = 0
     const totalMatches = allMatches.length
     for (const m of allMatches) {
+      // 比赛状态统一为 pending / in_progress / finished（Phase 3）。
+      // 响应字段名继续保持 ongoing，避免破坏现有前端契约。
       if (m.status === 'finished') finishedMatches++
-      else if (m.status === 'ongoing') ongoingMatches++
+      else if (m.status === 'in_progress') ongoingMatches++
       else if (m.status === 'pending') pendingMatches++
     }
 

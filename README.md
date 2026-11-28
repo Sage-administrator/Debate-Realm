@@ -69,7 +69,7 @@
 ### 安装依赖
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 环境配置
@@ -78,21 +78,25 @@ npm install
 
 ```bash
 # .env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="file:./prisma/dev.db"
 JWT_SECRET="your-jwt-secret-key"
 INTERNAL_API_KEY="your-internal-api-key"
+ADMIN_USERNAME="system-admin"
+ADMIN_PASSWORD="change-me-to-a-strong-password"
 BOT_SANDBOX=true   # QQ Bot 沙箱模式，生产环境设为 false
 ```
 
 ### 数据库初始化
 
 ```bash
-# 应用数据库 schema
-npx prisma db push
+# 应用迁移（生产/干净克隆均使用 migrate deploy，禁止 db push --accept-data-loss）
+npm run db:migrate:deploy
 
-# 生成 Prisma Client
-npx prisma generate
+# 创建可重复执行的管理员账号；生产环境必须提供 ADMIN_PASSWORD
+npm run db:seed
 ```
+
+> 已有 `prisma/dev.db` 的仓库需先按 [DEPLOYMENT.md](DEPLOYMENT.md) 第 6 节完成迁移基线化（`migrate resolve --applied 20261121000000_init`）。
 
 ### 启动开发服务器
 
@@ -104,10 +108,14 @@ npm run dev
 
 ### 默认账号
 
-| 角色       | 用户名    | 密码     |
-| ---------- | --------- | -------- |
-| 系统管理员 | admin     | admin123 |
-| 团队管理员 | teamadmin | team123  |
+seed 创建的管理员由 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 决定。
+
+| 环境 | 用户名                 | 密码                           |
+| ---- | ---------------------- | ------------------------------ |
+| 开发 | `system-admin`（默认） | `admin123`（未设置环境变量时） |
+| 生产 | `ADMIN_USERNAME`       | `ADMIN_PASSWORD`（至少 8 位）  |
+
+> 生产环境必须显式设置 `ADMIN_PASSWORD`，seed 会拒绝公开默认密码。
 
 ## 🏗️ 项目结构
 
@@ -128,17 +136,20 @@ npm run dev
 │   ├── api/                # API 路由
 │   ├── lib/                # 核心库（Bot、JWT、Prisma 等）
 │   └── utils/              # 工具函数
-├── prisma/                 # 数据库 Schema
-└── reference/              # 参考文档
+├── prisma/                 # 数据库 Schema 与迁移
+├── docs/                   # 架构、路线与专题文档
+└── scripts/                # 构建、迁移与冒烟脚本
 ```
 
 ## 📚 文档
 
-- 部署说明：[DEPLOYMENT.md](file:///d:/Code/DebateTimer/DebateTimerV3/DEPLOYMENT.md)
-- 代码 Wiki：[CODE_WIKI.md](file:///d:/Code/DebateTimer/DebateTimerV3/CODE_WIKI.md)
+- 部署说明：[DEPLOYMENT.md](DEPLOYMENT.md)
+- 代码 Wiki：[CODE_WIKI.md](CODE_WIKI.md)
+- API 文档：[API.md](API.md)
+- 路由清单：[ROUTES.md](ROUTES.md)
+- 架构说明：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 稳定化与局部重写路线：[docs/REFACTOR_ROADMAP.md](docs/REFACTOR_ROADMAP.md)
 - Agent 执行约束：[AGENTS.md](AGENTS.md)
-- Bot 内部 API 文档：[reference/BOT/内部API文档.md](file:///d:/Code/DebateTimer/DebateTimerV3/reference/BOT/内部API文档.md)
 
 ## 🔒 安全说明
 

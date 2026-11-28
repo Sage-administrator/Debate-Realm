@@ -8,39 +8,20 @@
 //   SMOKE_PORT        监听端口（默认 3100，避免与开发服务器冲突）
 //   SMOKE_HOST        监听地址（默认 127.0.0.1）
 //   SMOKE_TIMEOUT_MS  总超时（默认 60000）
-//   SMOKE_OUTPUT_DIR  显式指定构建输出目录（优先于自动探测）
+//   SMOKE_OUTPUT_DIR  显式指定构建输出目录（等价于 NITRO_OUTPUT_DIR）
 //
 // 退出码：0 = 全部通过；1 = 启动失败 / 断言失败 / 超时。
 // 所有子进程在退出前会被终止，不残留后台服务。
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import os from 'node:os'
+import { resolveOutputDir } from './lib/resolve-output-dir.js'
 
-const projectRoot = fileURLToPath(new URL('..', import.meta.url))
+const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const port = Number(process.env.SMOKE_PORT || process.env.PORT || 3100)
 const host = process.env.SMOKE_HOST || '127.0.0.1'
 const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS || 60000)
 const baseUrl = `http://${host}:${port}`
-
-/** 与 nuxt.config.ts / fix-nitro-output.mjs 保持一致的输出目录优先级 */
-function resolveOutputDir() {
-  const prodOutput =
-    process.env.BUILD_IN_PLACE === 'true'
-      ? join(projectRoot, '.build', 'output')
-      : join(os.tmpdir(), 'debate-timer-build', 'output')
-  const candidates = [
-    process.env.SMOKE_OUTPUT_DIR,
-    prodOutput,
-    join(projectRoot, '.output'),
-  ].filter(Boolean)
-
-  for (const dir of candidates) {
-    if (existsSync(join(dir, 'server', 'index.mjs'))) return dir
-  }
-  return null
-}
 
 function fail(message) {
   console.error(`[smoke] ✗ ${message}`)
@@ -80,11 +61,15 @@ async function waitForServer(deadline) {
 }
 
 async function main() {
-  const outputDir = resolveOutputDir()
+  const resolverEnv = { ...process.env }
+  if (process.env.SMOKE_OUTPUT_DIR) {
+    resolverEnv.NITRO_OUTPUT_DIR = process.env.SMOKE_OUTPUT_DIR
+  }
+  const outputDir = resolveOutputDir({ root: projectRoot, env: resolverEnv })
   if (!outputDir) {
     fail(
       '未找到构建产物 server/index.mjs。请先执行 `npm run build`，' +
-        '或通过 SMOKE_OUTPUT_DIR 指定输出目录。',
+        '或通过 SMOKE_OUTPUT_DIR / NITRO_OUTPUT_DIR 指定输出目录。',
     )
     return
   }
@@ -93,10 +78,12 @@ async function main() {
   console.log(`[smoke] 目标地址: ${baseUrl}`)
 
   // 与应用启动脚本一致的构建后修复（幂等）
+  // 必须复用 resolverEnv：SMOKE_OUTPUT_DIR 已折算成 NITRO_OUTPUT_DIR，
+  // 否则修复脚本会去修默认目录，自定义目录仍缺 @libsql 原生模块。
   const fix = spawnSync(process.execPath, [join(projectRoot, 'scripts', 'fix-nitro-output.mjs')], {
     cwd: projectRoot,
     stdio: 'inherit',
-    env: process.env,
+    env: resolverEnv,
   })
   if (fix.status !== 0) {
     fail(`fix-nitro-output.mjs 执行失败（exit ${fix.status}）`)

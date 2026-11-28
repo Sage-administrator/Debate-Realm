@@ -1,6 +1,6 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
+import { ImportDebateTopicsRequest } from '../../../../../shared/schemas/debate-topics'
 
 // 管理端：批量导入辩题库条目（CSV 导入）
 export default defineEventHandler(async (event) => {
@@ -8,14 +8,7 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') as string
     await requireWriteTournament(event, prisma, id)
 
-    const body = await readBody<{
-      topics?: Array<{
-        affirmative?: string
-        negative?: string
-        category?: string
-        note?: string
-      }>
-    }>(event)
+    const body = await validateBody(event, ImportDebateTopicsRequest)
 
     if (!Array.isArray(body.topics) || body.topics.length === 0) {
       throw createError({ statusCode: 400, message: '没有可导入的辩题' })

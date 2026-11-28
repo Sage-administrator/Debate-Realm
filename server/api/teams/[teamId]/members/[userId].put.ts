@@ -1,9 +1,9 @@
 // PUT /api/teams/[teamId]/members/[userId] — 管理员更新团队成员的个人信息
 // 允许更新：username/nickname/email/avatar
 // 权限：仅 system_admin 或团队 admin 可调用
-import { readBody } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../../utils/auth'
+import { UpdateMemberRequest } from '../../../../../shared/schemas/team'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -32,13 +32,8 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 404, message: '成员不存在' })
     }
 
-    // 读取请求体
-    const body = await readBody<{
-      username?: string
-      nickname?: string | null
-      email?: string | null
-      avatar?: string | null
-    }>(event)
+    // 读取请求体；字段格式由共享 Schema 校验
+    const body = await validateBody(event, UpdateMemberRequest)
 
     // 构造更新数据
     const data: {

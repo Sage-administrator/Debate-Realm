@@ -3,23 +3,14 @@
 // 请求参数：?matchId=xxx（可选，指定比赛）&type=rankings（可选，获取排名）
 // ════════════════════════════════════════════════════
 import { prisma } from '../../../lib/prisma'
-import { getUserFromEventWithSession } from '../../../utils/auth'
+import { requireReadTournament } from '../../../utils/tournament-auth'
 import { getMatchScores, getRankings, getTournamentScoreStats } from '../../../lib/bot-scoring'
 
 export default defineEventHandler(async (event) => {
   try {
-    const currentUser = await getUserFromEventWithSession(event, prisma)
     const tournamentId = getRouterParam(event, 'id')!
-
-    // 权限校验：system_admin / 团队 admin / 团队 subaccount（只读） 可查看评分
-    // 注意：系统不存在 'member' 角色，合法角色见 prisma/schema.prisma User.role 注释
-    if (
-      currentUser.role !== 'admin' &&
-      currentUser.role !== 'system_admin' &&
-      currentUser.role !== 'subaccount'
-    ) {
-      throw createError({ statusCode: 403, message: '权限不足' })
-    }
+    // 读权限：system_admin / 本团队 admin、subaccount、debater（只读）
+    await requireReadTournament(event, prisma, tournamentId)
 
     const query = getQuery(event)
     const matchId = query.matchId as string
@@ -37,6 +28,14 @@ export default defineEventHandler(async (event) => {
     }
 
     if (matchId) {
+      // 关键：matchId 必须属于当前赛事，避免跨赛事读取评分
+      const match = await prisma.match.findFirst({
+        where: { id: matchId, tournamentId, deletedAt: null },
+        select: { id: true },
+      })
+      if (!match) {
+        throw createError({ statusCode: 404, message: '比赛不存在或不属于该赛事' })
+      }
       const scores = await getMatchScores(prisma, matchId)
       return { success: true, matchId, ...scores }
     }

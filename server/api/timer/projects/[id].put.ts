@@ -1,6 +1,7 @@
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { syncStages } from '../../../utils/syncStages'
+import { UpdateTimerProjectRequest } from '../../../../shared/schemas/timer'
 
 // PUT /api/timer/projects/[id] — 更新项目（基本信息+环节）
 export default defineEventHandler(async (event) => {
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, message: '无权编辑此项目' })
   }
 
-  const body = await readBody(event)
+  const body = await validateBody(event, UpdateTimerProjectRequest)
 
   // 事务：更新项目 + syncStages（diff + update + create + delete）
   const result = await prisma.$transaction(async (tx) => {

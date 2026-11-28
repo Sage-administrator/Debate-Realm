@@ -386,7 +386,14 @@ async function handleEditMatch() {
 // ─── 录入比分 Modal（扩展：支持最佳辩手） ─────────────────────────────
 const showResultModal = ref(false)
 const resultMatch = ref<any>(null)
-const resultForm = ref({
+const resultForm = ref<{
+  scoreA: number
+  scoreB: number
+  winner: 'A' | 'B' | 'draw'
+  bestDebaterA: string
+  bestDebaterB: string
+  judge: string
+}>({
   scoreA: 0,
   scoreB: 0,
   winner: 'A',

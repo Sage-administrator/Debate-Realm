@@ -10,6 +10,7 @@ import { getUserFromEventWithSession } from '../../../utils/auth'
 import { canWriteTournament } from '../../../utils/tournament-auth'
 import { submitScore } from '../../../lib/bot-scoring'
 import { notifyScoreSubmitted } from '../../../lib/bot-notifications'
+import { SubmitScoreRequest } from '../../../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -28,13 +29,18 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 404, message: '赛事不存在' })
     }
 
-    // 读取请求体（提前读取，因为权限判断需要 judgeName）
-    const body = await readBody(event)
-    const { matchId, judgeName } = body
-
-    if (!matchId || !judgeName) {
-      throw createError({ statusCode: 400, message: '缺少必要参数：matchId、judgeName' })
-    }
+    // 读取并校验请求体（提前读取，因为权限判断需要 judgeName）
+    const {
+      matchId,
+      judgeName,
+      dimensions,
+      reason,
+      scoreTeamA,
+      scoreTeamB,
+      winner,
+      bestDebaterA,
+      bestDebaterB,
+    } = await validateBody(event, SubmitScoreRequest)
 
     // ── 权限判断 ──
     // 策略1：赛事管理员/子账号（使用 getUserFromEventWithSession 校验 tokenVersion）
@@ -61,19 +67,7 @@ export default defineEventHandler(async (event) => {
       // 注：这里用姓名做简单校验，生产环境建议结合评委账号体系
     }
 
-    // 从已读取的 body 中解构剩余字段
-    const { dimensions, reason, scoreTeamA, scoreTeamB, winner, bestDebaterA, bestDebaterB } = body
-
-    if (!matchId || !judgeName || !dimensions) {
-      throw createError({
-        statusCode: 400,
-        message: '缺少必要参数：matchId、judgeName、dimensions',
-      })
-    }
-
-    if (typeof scoreTeamA !== 'number' || typeof scoreTeamB !== 'number') {
-      throw createError({ statusCode: 400, message: 'scoreTeamA 和 scoreTeamB 必须是数字' })
-    }
+    // 字段完整性/类型由共享 Schema 校验（含历史 dimensions 字符串归一化）
 
     const result = await submitScore(prisma, {
       matchId,
@@ -84,8 +78,8 @@ export default defineEventHandler(async (event) => {
       scoreTeamA,
       scoreTeamB,
       winner,
-      bestDebaterA,
-      bestDebaterB,
+      bestDebaterA: bestDebaterA ?? undefined,
+      bestDebaterB: bestDebaterB ?? undefined,
     })
 
     if (!result.success) {

@@ -2,7 +2,7 @@
 
 > 文档生成时间：2026-07-27
 > 框架：Nuxt 4 + Nitro + Prisma / SQLite
-> 本文档由 `server/api/` 下所有 `.ts` 文件逐文件读取整理而成，共 **136 个 HTTP 端点 + 1 个 WebSocket 接口**，按 13 个模块分组。
+> 本文档由 `server/api/` 下所有 `.ts` 文件逐文件读取整理而成，共 **137 个 HTTP 端点 + 1 个 WebSocket 接口**，按 13 个模块分组。
 
 ## 概述
 
@@ -20,7 +20,8 @@
 
 - 大多数需要登录的接口在请求头携带：`Authorization: Bearer <JWT>`。令牌由登录接口返回。
 - `getUserFromEventWithSession(event, prisma)`：校验 JWT 并额外比对用户的 `tokenVersion` 字段；若不一致（如被其他设备踢下线）返回 `401`，消息为「账号已在其他设备登录，请重新登录」。
-- `getUserFromEvent(event)`：仅校验 JWT，不校验单设备登录（仅个别公开只读接口使用，如 `standings`）。
+- `getUserFromEvent(event)`：仅校验 JWT 签名，不校验单设备登录；Phase 2 起业务接口统一使用 `getUserFromEventWithSession`，`requireRole` 也已带会话校验。
+- `POST /api/auth/logout`：注销当前设备，递增 `tokenVersion` 并清除 `auth_token` / `auth_user` Cookie；旧令牌立即失效。
 
 ### 角色（role）
 
@@ -31,13 +32,13 @@
 - `subaccount`：团队子账号（辩手等）。
 - `individual`：个人用户（个人模式 `mode='individual'`）。
 - 另存在 `mode` 字段（`qq_bot` / `team` / `individual` / `system`），用于区分团队类型；QQ 机器人功能仅对 `mode='qq_bot'` 的团队开放。
-- `requireRole(event, ...roles)`：要求调用者角色在给定列表中，否则 `403`。
+- `requireRole(event, ...roles)`（异步）：要求调用者角色在给定列表中，否则 `403`；内部使用 `getUserFromEventWithSession`，被踢下线的令牌同样返回 `401`。
 
 ### 内部接口密钥（INTERNAL_API_KEY）
 
 - 内部自动化接口（`/api/internal/...`）使用 `verifyInternalKey(event)` 校验。
-- GET 请求：密钥放在 query 参数 `?internalKey=xxx`。
-- POST 请求：密钥放在请求体字段 `internalKey`。
+- **推荐（Phase 2 起）**：请求头 `X-Internal-Key: <key>`，或 `Authorization: Bearer <key>`。
+- 兼容旧调用：GET 可放 query `?internalKey=xxx`，POST 可放请求体字段 `internalKey`；Header 优先于 query/body。后续版本将移除 query/body 传参。
 
 ### 服务令牌（Bearer team.apiToken）
 
@@ -46,7 +47,22 @@
 
 ### 错误格式
 
-- 使用 Nitro 的 `createError`，返回 `{ statusCode, message }`（`message` 为中文）。部分接口还会包裹 `{ code, message, data }` 或 `{ success, message, ... }`，以源码实际返回为准。
+- 使用 Nitro 的 `createError`，错误响应主要包含 `{ statusCode, statusMessage, data? }`；部分接口还会包裹 `{ code, message, data }` 或 `{ success, message, ... }`，以源码实际返回为准。
+- 写接口的请求体/查询参数通过共享 Zod Schema 校验；非法 payload 统一返回 `400`，并附带字段级错误：
+
+  ```json
+  {
+    "statusCode": 400,
+    "statusMessage": "请求参数校验失败",
+    "data": {
+      "issues": [{ "path": "username", "message": "...", "code": "too_small" }]
+    }
+  }
+  ```
+
+  服务端错误对象同时保留完整 `message`（含所有字段摘要），便于日志排查。
+
+- 限流触发时返回 `429`，并带 `Retry-After` 响应头（秒）。
 - 成功响应无统一包装，直接返回业务对象。
 
 ### 分页约定
@@ -62,13 +78,15 @@
 - **鉴权**：公开（无需登录）
 - **请求体**：`username`(string)、`password`(string)
 - **响应**：若该账号已有活跃会话，返回 `{ needConfirm: true, userId, existingSessions, newDevice, user, tokenVersion }`；否则创建会话并返回 `{ token, sessionId, needConfirm: false, user }`，并通过 `Set-Cookie` 写入 `auth_token` / `auth_user`。
-- **说明**：用户登录。检测到其他设备在线时要求二次确认（走 confirm-login），实现单设备登录限制。
+- **限流**：同一 IP + 用户名 10 分钟内失败 10 次后返回 `429`；成功登录清零计数。
+- **说明**：用户登录。登录前会清理 `tokenVersion` 落后或超过 7 天的残留会话，避免注销后再次登录误报「其他设备在线」。检测到其他设备在线时要求二次确认（走 confirm-login），实现单设备登录限制。
 
 ### POST /api/auth/confirm-login
 
 - **鉴权**：公开
 - **请求体**：`username`、`password`
 - **响应**：`{ token, sessionId, tokenVersion, message, user }`
+- **限流**：与登录共用失败计数（同一 IP + 用户名）。
 - **说明**：用户在 login 返回 `needConfirm` 后确认登录：递增 `tokenVersion` 使旧设备令牌失效，强制下线原设备，创建新会话。
 
 ### GET /api/auth/login-status
@@ -104,6 +122,13 @@
 - **响应**：`{ success, token, message, tokenVersion }`
 - **说明**：强制下线其他设备，递增 `tokenVersion`，返回新 token。
 
+### POST /api/auth/logout
+
+- **鉴权**：可选登录（幂等）
+- **请求体**：无
+- **响应**：`{ success: true, message: '已退出登录' }`
+- **说明**：注销当前设备：递增 `tokenVersion` 使旧令牌立即失效，将当前 `UserLoginSession` 标记为 `isActive=false`，并清除 `auth_token` / `auth_user` Cookie。未登录或令牌已失效时同样返回成功，便于客户端幂等退出。
+
 ---
 
 ## 二、团队管理（`/api/teams`、`/api/team`）
@@ -125,9 +150,10 @@
 
 ### GET /api/teams/{teamId}
 
-- **鉴权**：公开（无鉴权）
+- **鉴权**：登录（单设备校验）+ 团队读权限（system_admin 或 JWT `teamId` 与 `{teamId}` 一致）
 - **响应**：团队详情（含 members、tournaments、botConfig）
-- **说明**：获取团队详情。
+- **敏感字段**：成员 `email` 仅本人或 system_admin 可见，其他调用者返回 `null`。
+- **说明**：获取团队详情。匿名 `401`，跨团队 `403`。
 
 ### PUT /api/teams/{teamId}
 
@@ -144,9 +170,10 @@
 
 ### GET /api/teams/{teamId}/members
 
-- **鉴权**：公开（无鉴权）
+- **鉴权**：登录（单设备校验）+ 团队读权限
 - **响应**：成员列表（含 userId、username、role、assignedMatches）
-- **说明**：获取团队成员列表。
+- **敏感字段**：成员 `email` 仅本人或 system_admin 可见。
+- **说明**：获取团队成员列表。匿名 `401`，跨团队 `403`。
 
 ### POST /api/teams/{teamId}/members
 
@@ -183,9 +210,9 @@
 
 ### GET /api/teams/{teamId}/tournaments
 
-- **鉴权**：公开（无鉴权）
+- **鉴权**：登录（单设备校验）+ 团队读权限
 - **响应**：该团队的赛事列表（含 teams、judges、matchCount）
-- **说明**：获取团队下的赛事列表。
+- **说明**：获取团队下的赛事列表。匿名 `401`，跨团队 `403`。
 
 ### POST /api/teams/{teamId}/tournaments
 
@@ -363,15 +390,17 @@
 
 ### GET /api/tournaments/{id}/scores
 
-- **鉴权**：登录（单设备校验）+ 角色 admin/system_admin/subaccount
+- **鉴权**：登录（单设备校验）+ `requireReadTournament`（system_admin / 本团队 admin、subaccount、debater）
 - **查询参数**：`matchId?`、`type?`(`rankings`|`stats`)
 - **响应**：`{ success, ...排名/统计/单场评分 }`
-- **说明**：获取赛事评分（排名、统计或指定比赛评分详情）。
+- **说明**：获取赛事评分（排名、统计或指定比赛评分详情）。`matchId` 必须属于当前赛事且未软删除，否则 `404`；跨团队访问 `403`。
 
 ### POST /api/tournaments/{id}/scores
 
 - **鉴权**：登录（单设备校验，管理员/子账号）+ 或评委身份（在评委名单中）
 - **请求体**：`{ matchId, judgeName, dimensions, reason?, scoreTeamA, scoreTeamB, winner, bestDebaterA?, bestDebaterB? }`
+  - `dimensions` 推荐 `{ name, score }[]`；兼容历史客户端的 JSON 字符串 / `{ name, scoreA, scoreB }`，服务端会归一化为 `{ name, score }[]`。
+  - `winner` 取值：`teamA` | `teamB` | `draw`。
 - **响应**：`{ success, message, scoreId }`
 - **说明**：提交评委评分（管理员可代录；评委只能提交本人评分）。
 
@@ -600,9 +629,9 @@
 
 ### GET /api/matches/{id}
 
-- **鉴权**：公开（无鉴权）
+- **鉴权**：登录（单设备校验）+ 以下任一：system_admin / 赛事所属团队成员（`canReadTournament`）/ 独立赛事所有者 / 本场分配人员
 - **响应**：比赛详情（含 tournament、standaloneMatch、timer、assignedUsers）
-- **说明**：获取单场比赛详情。
+- **说明**：获取单场比赛详情。匿名 `401`，无权访问 `403`；已软删除比赛统一返回 `404`。
 
 ### PUT /api/matches/{id}
 
@@ -941,7 +970,7 @@
 
 ## 十、内部接口（`/api/internal`）
 
-> 全部使用 `verifyInternalKey(event)` 校验内部密钥（`INTERNAL_API_KEY`）；GET 走 query 参数 `internalKey`，POST 走 body 字段 `internalKey`。由计时程序/Bot 后台等内部模块调用。
+> 全部使用 `verifyInternalKey(event)` 校验内部密钥（`INTERNAL_API_KEY`）。推荐通过请求头 `X-Internal-Key: <key>` 或 `Authorization: Bearer <key>` 传递；GET query `internalKey` 与 POST body `internalKey` 仅作过渡兼容，Header 优先。由计时程序/Bot 后台等内部模块调用。
 
 ### POST /api/internal/audience/grant
 
@@ -1051,7 +1080,14 @@
 - **鉴权**：登录（单设备校验）
 - **请求体**：`multipart/form-data`，字段 `file`(File)、`folder?`(`images`|`logos`|`audio`)
 - **响应**：`{ success, data: { path: '/uploads/...', fileName, originalName, size, type } }`
-- **说明**：上传图片/音频文件到 `public/uploads`，返回可访问的相对路径。限制：图片/音频类型，最大 10MB。
+- **说明**：上传图片/音频文件到 `UPLOAD_DIR`（默认 `public/uploads`），返回可访问的相对路径。
+- **安全限制（Phase 2）**：
+  - 仅允许 PNG/JPEG/GIF/WEBP 图片与 MP3/WAV/OGG/WEBM 音频，最大 10MB；`Content-Length` 超限时在读取请求体前返回 `413`；
+  - 通过文件魔数识别真实类型，客户端 MIME 必须与内容匹配；
+  - 明确拒绝 SVG、HTML 等可执行内容；
+  - `folder` 必须与内容类型一致（图片不能写入 `audio`）；
+  - 存储文件名由服务端生成（UUID + 识别出的扩展名），不保留用户文件名/扩展名；
+  - `/uploads/**` 响应带 `X-Content-Type-Options: nosniff` 与限制性 CSP。
 
 ---
 
@@ -1082,8 +1118,8 @@
 
 1. **`GET /api/admin/individual-users` 缺少鉴权（公开）**：任何匿名用户可获取个人用户列表及其独立赛事、比赛数等数据，建议加上 system_admin 校验。
 2. **`GET /api/bot/debug/config` 缺少鉴权且返回 `botAppSecret` 明文**：严重安全隐患，应加鉴权或直接移除/脱敏。
-3. **若干 GET 接口公开**：`GET /api/teams/{teamId}`、`GET /api/teams/{teamId}/members`、`GET /api/teams/{teamId}/tournaments`、`GET /api/matches/{id}` 均无鉴权，会返回团队详情、成员用户名/邮箱、对局关联用户等信息，请确认是否符合预期。
+3. ~~**若干 GET 接口公开**~~（Phase 2 已修复）：`GET /api/teams/{teamId}`、`/members`、`/tournaments`、`GET /api/matches/{id}` 已加登录与团队范围校验，成员邮箱按「仅本人或 system_admin」裁剪。
 4. **角色判断不一致**：多数 Bot 接口用 `role !== 'admin' && role !== 'system_admin'` 拒绝 subaccount；但 `GET /api/bot/arena/claims` 允许 `role === 'member'`，而 schema 注释称系统无 `member` 角色（该条件可能恒为假，属遗留代码），建议统一。
-5. **`standings` 鉴权混合**：非公开赛事对未登录返回 404（隐藏存在性），对已登录用户则按 `canReadTournament` 放行，逻辑与其他只读接口（如 tournament GET）略有差异。
+5. **`standings` 鉴权混合**：非公开赛事对未登录返回 404（隐藏存在性），对已登录用户则按 `canReadTournament` 放行；Phase 2 起已改用带会话校验的 `getUserFromEventWithSession`。
 6. **单设备登录语义**：几乎所有「写/敏感读」接口使用 `getUserFromEventWithSession`（校验 `tokenVersion`），被其他设备踢下线会返回 401「账号已在其他设备登录，请重新登录」；而 `login`/`confirm-login`/`register` 允许匿名或宽松校验，用于登录/报名流程本身。
 7. **服务令牌 vs 内部密钥**：团队自动化用 `Bearer team.apiToken`（`/api/scheduled-posts/dispatch*`、`publish`）；内部计时联动用 `INTERNAL_API_KEY`（`/api/internal/...`）。二者不同，勿混用。

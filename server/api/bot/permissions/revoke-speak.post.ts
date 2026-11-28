@@ -6,6 +6,7 @@ import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { revokeAudienceSpeak } from '../../../lib/bot-permissions'
+import { RevokeSpeakRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -21,16 +22,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: '用户不属于任何团队' })
     }
 
-    const body = await readBody(event)
-    const { userId, username, channelId } = body
-
-    if (!userId || !username) {
-      throw createError({ statusCode: 400, message: '缺少必要参数：userId、username' })
-    }
-
-    if (!channelId) {
-      throw createError({ statusCode: 400, message: '缺少 channelId 参数' })
-    }
+    const { userId, username, channelId } = await validateBody(event, RevokeSpeakRequest)
 
     const team = await prisma.team.findUnique({
       where: { id: teamId },

@@ -19,6 +19,7 @@ import { createError } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
 import { hashPassword } from '../../../../lib/jwt'
+import { ConvertRegistrationsRequest } from '../../../../../shared/schemas/registration'
 
 // 生成指定长度的随机字母数字字符串（用于用户名后缀与密码）
 function randomString(length: number): string {
@@ -41,10 +42,8 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id') as string
     const { tournament } = await requireWriteTournament(event, prisma, id)
 
-    // 2. 读取请求体
-    const body = await readBody<{
-      items: { name: string; registrationIds: string[] }[]
-    }>(event)
+    // 2. 读取并校验请求体
+    const body = await validateBody(event, ConvertRegistrationsRequest)
 
     if (!body?.items || !Array.isArray(body.items) || body.items.length === 0) {
       throw createError({ statusCode: 400, message: '缺少 items 或 items 为空' })

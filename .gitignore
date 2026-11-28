@@ -1,5 +1,6 @@
 # ============ Nuxt / Node 构建输出 ============
 .output
+.build
 .data
 .nuxt
 .nitro
@@ -38,6 +39,8 @@ prisma/*.db.bak*
 *.sqlite3
 *.sqlite-journal
 *.sql
+# Prisma 迁移 SQL 必须入库（否则干净克隆无法 migrate deploy）
+!prisma/migrations/**/*.sql
 prisma/*.db
 prisma/**/*.db
 prisma/migrations_lock.toml

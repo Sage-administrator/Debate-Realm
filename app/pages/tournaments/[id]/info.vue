@@ -49,7 +49,11 @@ const matchForm = reactive({ round: '', orderNum: 1, teamA: '', teamB: '' })
 // ── 赛果登记 ──
 const showResult = ref(false)
 const resultMatchId = ref('')
-const resultForm = reactive({ winner: 'A', scoreA: 0, scoreB: 0 })
+const resultForm = reactive<{ winner: 'A' | 'B' | 'draw'; scoreA: number; scoreB: number }>({
+  winner: 'A',
+  scoreA: 0,
+  scoreB: 0,
+})
 
 // ── 初始化表单数据 ──
 watchEffect(() => {

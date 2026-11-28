@@ -8,6 +8,7 @@ export default withNuxt(
     ignores: [
       'node_modules',
       '.output',
+      '.build',
       '.nuxt',
       '.nitro',
       '.cache',

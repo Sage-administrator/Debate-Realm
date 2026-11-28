@@ -8,18 +8,17 @@
 //   }
 // =====================================================================
 
-import { readBody, createError } from 'h3'
+import { createError } from 'h3'
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
+import { ResultSettingsRequest } from '../../../../shared/schemas/tournament-settings'
 
 export default defineEventHandler(async (event) => {
   try {
     const user = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'id')!
 
-    const body = await readBody<{
-      bestDebaterMode: 'both' | 'winner_only'
-    }>(event)
+    const body = await validateBody(event, ResultSettingsRequest)
 
     // 1) 加载赛事（含团队信息，用于权限校验）
     const tournament = await prisma.tournament.findUnique({

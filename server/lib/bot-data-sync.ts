@@ -82,7 +82,7 @@ export async function getMatchTopic(prisma: PrismaClient, matchId: string) {
 /**
  * 获取团队的赛程列表
  * @param teamId 团队 ID
- * @param status 筛选状态：pending / in_progress / completed / all
+ * @param status 筛选状态：pending / in_progress / finished / all
  * @param limit 返回数量限制
  */
 export async function getSchedule(
@@ -245,7 +245,7 @@ export function formatScheduleText(
   const statusLabels: Record<string, string> = {
     pending: '待开始',
     in_progress: '进行中',
-    completed: '已结束',
+    finished: '已结束',
   }
 
   const lines: string[] = [`赛程：${tournamentName}`, '━━━━━━━━━━━━━━━━']

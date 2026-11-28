@@ -5,6 +5,7 @@
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { getBotInstance } from '../../../lib/bot-ws'
+import { ArenaUnclaimRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -15,12 +16,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 403, message: '仅团队管理员可操作认领' })
     }
 
-    const body = await readBody(event)
-    const { arenaId, userId, roleId } = body
-
-    if (!arenaId || !userId) {
-      throw createError({ statusCode: 400, message: '缺少必要参数：arenaId、userId' })
-    }
+    const { arenaId, userId, roleId } = await validateBody(event, ArenaUnclaimRequest)
 
     // 查找认领记录
     const where: any = { arenaId, userId }

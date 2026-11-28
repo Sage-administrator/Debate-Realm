@@ -2,11 +2,11 @@
  * 全局身份认证中间件
  *
  * 职责：提取 JWT、校验 tokenVersion，将用户信息注入 event.context.user。
- * 不强制认证（不抛 401），只设置 context.user = JWTPayload | null。
+ * 不强制认证（不抛 401），只设置 context.user = JWTPayload。
  * 权限判断由各 handler 自行根据 context.user 决定。
  *
  * 跳过的路径（无需认证）：
- * - 登录相关 API (/api/auth/login, /api/auth/confirm-login)
+ * - 登录相关 API (/api/auth/login, /api/auth/confirm-login, /api/auth/logout)
  * - 公开赛事 API (/api/tournaments/public.list, /api/tournaments/{id}/public)
  * - 公开报名配置 (/api/tournaments/{id}/registration-config)
  * - 内部 API (/api/internal/*) — 使用 INTERNAL_API_KEY
@@ -24,6 +24,7 @@ const TOKEN_COOKIE = 'auth_token'
 const PUBLIC_PREFIXES = [
   '/api/auth/login',
   '/api/auth/confirm-login',
+  '/api/auth/logout',
   // 注：本仓没有 /api/auth/register —— 账号由管理员在后台创建，无公开注册入口
   '/api/tournaments/public.list',
   '/api/internal/',
@@ -41,24 +42,27 @@ function isPublicPath(path: string): boolean {
   return PUBLIC_PREFIXES.some((p) => path.startsWith(p))
 }
 
-function extractToken(
-  headers: Headers,
-  cookies: Record<string, string> | undefined,
-): string | null {
-  const authHeader = headers.get('authorization')
+/**
+ * 提取 token：Authorization header 优先，Cookie 兜底。
+ * 注意：h3 的 event.context 中没有 cookies 对象，必须用 getCookie() 解析请求头，
+ * 否则浏览器直连/SSR 的 Cookie 快速路径会永远失效。
+ */
+function extractToken(event: Parameters<typeof getHeader>[0]): string | null {
+  const authHeader = getHeader(event, 'authorization')
   if (authHeader?.startsWith('Bearer ')) return authHeader.substring(7)
-  if (cookies?.[TOKEN_COOKIE]) return cookies[TOKEN_COOKIE]
-  return null
+
+  const cookieToken = getCookie(event, TOKEN_COOKIE)
+  return cookieToken || null
 }
 
 export default defineEventHandler(async (event) => {
   // 公网路径直接跳过，避免无意义的 JWT 解析和 DB 查询
-  const path = getRequestURL(event, { xForwardedHost: true }).pathname
+  const path = getRequestURL(event).pathname
   if (isPublicPath(path)) return
 
   try {
-    const token = extractToken(event.headers, event.context.cookies)
-    if (!token) return // 无 token，设 null，由 handler 自行判断
+    const token = extractToken(event)
+    if (!token) return // 无 token，由 handler 自行判断
 
     const payload = verifyToken(token)
     if (!payload) return // token 无效

@@ -1,7 +1,6 @@
-import { readBody, getRequestIP, getHeader } from 'h3'
+import { getRequestIP, getHeader } from 'h3'
 import { prisma } from '../../../../../lib/prisma'
 import { getUserFromEventWithSession, type JWTPayload } from '../../../../../utils/auth'
-import { canReadTournament } from '../../../../../utils/tournament-auth'
 import {
   parseTopics,
   parseAllowedVoters,
@@ -12,6 +11,8 @@ import {
   recordTopicVoteQuestionnaireSubmission,
   syncTopicVoteQuestionnaire,
 } from '../../../../../utils/questionnaire'
+import { enforceIpRateLimit } from '../../../../../utils/rate-limit'
+import { CastVoteRequest } from '../../../../../../shared/schemas/topic-vote-cast'
 
 // 提交投票接口：同时支持登录用户与公开投票
 // 投票者类型判定：
@@ -19,6 +20,9 @@ import {
 //   - 未登录用户：默认 public；若 allowedVoters 含 judge/debater 且用户自报身份，可使用对应类型
 export default defineEventHandler(async (event) => {
   try {
+    // 0. 基础限流：公开投票接口按 IP 限制 30 次 / 分钟
+    enforceIpRateLimit(event, 'topic-vote-cast', { limit: 30, windowMs: 60 * 1000 })
+
     const id = getRouterParam(event, 'id') as string
     const voteId = getRouterParam(event, 'voteId') as string
 
@@ -30,12 +34,8 @@ export default defineEventHandler(async (event) => {
       user = null
     }
 
-    // 2. 读取请求体
-    const body = await readBody<{
-      topicIndices: number[] // 选中的辩题索引列表
-      voterName?: string // 公开投票时的标识/昵称
-      voterType?: string // 未登录用户可自报身份：judge / debater（需 allowedVoters 允许）
-    }>(event)
+    // 2. 读取并校验请求体
+    const body = await validateBody(event, CastVoteRequest)
 
     // 3. 查询投票详情
     const vote = await prisma.topicVote.findFirst({

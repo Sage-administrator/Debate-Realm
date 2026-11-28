@@ -1,18 +1,15 @@
-import { readBody } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
+import { UpdateStandaloneMatchRequest } from '../../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
     const user = await getUserFromEventWithSession(event, prisma)
     const id = getRouterParam(event, 'id')!
-    const { name, description, venue, status, scheduledAt } = await readBody<{
-      name?: string
-      description?: string
-      venue?: string
-      status?: string
-      scheduledAt?: string
-    }>(event)
+    const { name, description, venue, status, scheduledAt } = await validateBody(
+      event,
+      UpdateStandaloneMatchRequest,
+    )
 
     const match = await prisma.standaloneMatch.findUnique({ where: { id } })
     if (!match) throw createError({ statusCode: 404, message: '独立赛事不存在' })

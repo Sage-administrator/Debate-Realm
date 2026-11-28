@@ -1,7 +1,7 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { hashPassword } from '../../../../lib/jwt'
 import { getUserFromEventWithSession } from '../../../../utils/auth'
+import { AdminResetPasswordRequest } from '../../../../../shared/schemas/admin'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -14,15 +14,9 @@ export default defineEventHandler(async (event) => {
     }
 
     const id = getRouterParam(event, 'id')!
-    const { newPassword } = await readBody<{ newPassword: string }>(event)
+    const { newPassword } = await validateBody(event, AdminResetPasswordRequest)
 
-    if (!newPassword) {
-      throw createError({ statusCode: 400, message: '新密码不能为空' })
-    }
-
-    if (newPassword.length < 6) {
-      throw createError({ statusCode: 400, message: '密码长度至少6位' })
-    }
+    // 参数校验由共享 Schema 完成（字段级错误见 data.issues）
 
     const user = await prisma.user.findUnique({ where: { id } })
 

@@ -6,6 +6,7 @@ import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { getBotInstance } from '../../../lib/bot-ws'
 import { closeArena } from '../../../lib/bot-roles'
+import { ArenaCloseRequest } from '../../../../shared/schemas/bot'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -30,13 +31,9 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: '仅 QQ 频道模式团队可关闭赛场' })
     }
 
-    const body = await readBody(event)
-    const channelId = body.channelId || '' // 子频道 ID（赛场主阵地）
+    const body = await validateBody(event, ArenaCloseRequest)
+    const channelId = body.channelId // 子频道 ID（赛场主阵地）
     const guildId = body.guildId || '' // 频道 ID（仅用于 QQ API）
-
-    if (!channelId) {
-      throw createError({ statusCode: 400, message: '请提供子频道 ID（channelId）' })
-    }
 
     const botInstance = getBotInstance(teamId)
     if (!botInstance || !botInstance.config) {

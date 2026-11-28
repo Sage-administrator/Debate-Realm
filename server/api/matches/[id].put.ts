@@ -1,7 +1,7 @@
-import { readBody } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { getUserFromEventWithSession } from '../../utils/auth'
 import { canWriteTournament } from '../../utils/tournament-auth'
+import { UpdateMatchRequest } from '../../../shared/schemas/match'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -16,15 +16,7 @@ export default defineEventHandler(async (event) => {
       scheduledAt,
       status,
       currentVersion, // 新增：乐观锁版本号，由前端传入当前持有的 version
-    } = await readBody<{
-      round?: string
-      orderNum?: number
-      teamA?: string
-      teamB?: string
-      scheduledAt?: string
-      status?: string
-      currentVersion?: number
-    }>(event)
+    } = await validateBody(event, UpdateMatchRequest)
 
     // 修复：使用 findFirst 配合 deletedAt: null 过滤软删除记录
     const match = await prisma.match.findFirst({

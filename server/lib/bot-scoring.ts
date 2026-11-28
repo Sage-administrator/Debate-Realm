@@ -62,7 +62,7 @@ export async function submitScore(
   }
 
   // 校验比赛状态
-  if (match.status === 'completed') {
+  if (match.status === 'finished') {
     return { success: false, message: '该比赛已完成评分，无法重复提交' }
   }
 
@@ -154,7 +154,7 @@ async function updateMatchScores(prisma: PrismaClient, matchId: string): Promise
       scoreA: totalA,
       scoreB: totalB,
       winner,
-      status: 'completed',
+      status: 'finished',
     },
   })
 }
@@ -176,7 +176,7 @@ export async function recalculateRankings(
   const matches = await prisma.match.findMany({
     where: {
       tournamentId,
-      status: 'finished', // 修复：与 result.post.ts 保持一致，使用 'finished' 而非 'completed'
+      status: 'finished', // Phase 3：比赛完成状态统一为 finished
       deletedAt: null,
     },
     select: {
@@ -394,8 +394,9 @@ export async function getTournamentScoreStats(
 }> {
   const [totalMatches, scoredMatches, scores] = await Promise.all([
     prisma.match.count({ where: { tournamentId, deletedAt: null } }),
-    prisma.match.count({ where: { tournamentId, status: 'completed', deletedAt: null } }),
-    prisma.matchScore.findMany({ where: { tournamentId } }),
+    prisma.match.count({ where: { tournamentId, status: 'finished', deletedAt: null } }),
+    // 软删除比赛的评分不计入赛事统计
+    prisma.matchScore.findMany({ where: { tournamentId, match: { deletedAt: null } } }),
   ])
 
   const totalA = scores.reduce((sum, s) => sum + s.scoreTeamA, 0)

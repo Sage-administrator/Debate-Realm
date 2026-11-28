@@ -1,6 +1,6 @@
 # DebateTimer V3 稳定化与局部重写路线图
 
-> 版本：v1.0  
+> 版本：v1.1  
 > 制定日期：2026-11-21  
 > 适用基线：`chore/cleanup-root-files` @ `910ed7f`  
 > 约束对象：所有在本仓库工作的 AI Agent 与人类开发者  
@@ -47,12 +47,12 @@
 
 ### 2.1 补丁优先，局部重写为辅
 
-| 类型             | 处理方式                     | 示例                                                 |
-| ---------------- | ---------------------------- | ---------------------------------------------------- |
-| 边界清晰的工程层 | **允许局部重写**             | Dockerfile、CI、`start.mjs`、认证/会话、上传、校验层 |
-| 业务逻辑层       | **只允许补丁 + 特征测试**    | 赛程生成、计时引擎、Bot 网关、积分统计               |
-| 大型页面         | **先补丁，Phase 5 再拆分**   | `schedule.vue`、`topic-votes.vue`、`result.vue`      |
-| 数据模型         | **只允许迁移，不允许重设计** | `Match`、`Tournament`、`UserLoginSession`            |
+| 类型             | 处理方式                     | 示例                                            |
+| ---------------- | ---------------------------- | ----------------------------------------------- |
+| 边界清晰的工程层 | **允许局部重写**             | CI、`start.mjs`、认证/会话、上传、校验层        |
+| 业务逻辑层       | **只允许补丁 + 特征测试**    | 赛程生成、计时引擎、Bot 网关、积分统计          |
+| 大型页面         | **先补丁，Phase 5 再拆分**   | `schedule.vue`、`topic-votes.vue`、`result.vue` |
+| 数据模型         | **只允许迁移，不允许重设计** | `Match`、`Tournament`、`UserLoginSession`       |
 
 ### 2.2 阶段闸门
 
@@ -83,14 +83,14 @@
 
 ## 3. 阶段总览
 
-| 阶段    | 名称                 | 预计工期 | 核心产出                             | 是否允许局部重写 |
-| ------- | -------------------- | -------- | ------------------------------------ | ---------------- |
-| Phase 0 | 安全网与基线         | 3–5 天   | 测试基线、覆盖率、生产冒烟脚本       | 否               |
-| Phase 1 | 运维层局部重写       | 3–5 天   | Docker/CI/start/seed/migrations 可用 | 是               |
-| Phase 2 | 安全边界局部重写     | 3–5 天   | 鉴权、越权、注销、上传加固           | 是               |
-| Phase 3 | 数据一致性修复       | 3–5 天   | 状态统一、软删除过滤、数据迁移       | 否（只补丁）     |
-| Phase 4 | 运行时校验与文档收口 | 1–2 周   | Zod 校验落地、文档同步               | 部分（校验层）   |
-| Phase 5 | 技术债与持续演进     | 长期     | 拆页面、降 `any`、补 E2E             | 逐模块审批       |
+| 阶段    | 名称                 | 预计工期 | 核心产出                       | 是否允许局部重写 |
+| ------- | -------------------- | -------- | ------------------------------ | ---------------- |
+| Phase 0 | 安全网与基线         | 3–5 天   | 测试基线、覆盖率、生产冒烟脚本 | 否               |
+| Phase 1 | 运维层局部重写       | 3–5 天   | CI/start/seed/migrations 可用  | 是               |
+| Phase 2 | 安全边界局部重写     | 3–5 天   | 鉴权、越权、注销、上传加固     | 是               |
+| Phase 3 | 数据一致性修复       | 3–5 天   | 状态统一、软删除过滤、数据迁移 | 否（只补丁）     |
+| Phase 4 | 运行时校验与文档收口 | 1–2 周   | Zod 校验落地、文档同步         | 部分（校验层）   |
+| Phase 5 | 技术债与持续演进     | 长期     | 拆页面、降 `any`、补 E2E       | 逐模块审批       |
 
 > 2 名开发按阶段串行推进，Phase 0–4 合计约 3–5 周；1 名开发约 6–10 周。  
 > Phase 5 不设固定截止时间，按季度规划。
@@ -164,15 +164,13 @@
 
 ### 5.1 目标
 
-让“干净克隆 → 安装 → 初始化数据库 → 构建 → 启动”在本地、CI、Docker 三条路径上一致可用。
+让“干净克隆 → 安装 → 初始化数据库 → 构建 → 启动”在本地与 CI 两条路径上一致可用。
 
 ### 5.2 允许局部重写的文件
 
-- `Dockerfile`
-- `.dockerignore`
-- `docker-compose.yml`
 - `start.mjs`
 - `scripts/fix-nitro-output.mjs`
+- `scripts/lib/resolve-output-dir.js`
 - `.github/workflows/*.yml`
 - `scripts/*.mjs`（部署/冒烟相关）
 - `prisma.config.ts`
@@ -190,34 +188,26 @@
 1. **统一构建输出解析**
    - 提取唯一的 `resolveOutputDir()` 逻辑，供构建、修复脚本、启动脚本共用；
    - 禁止 `start.mjs` 写死 `os.tmpdir()`；
-   - 明确优先级：显式环境变量 → `BUILD_IN_PLACE=.build` → 项目 `.output` → 兼容临时目录（仅 Windows 本地）；
+   - 明确优先级：显式环境变量 → `BUILD_IN_PLACE=.build` → Windows 本地临时目录 → 项目 `.output`（构建与运行时共用同一顺序）；
    - 找不到入口时输出可操作的错误信息并退出非 0。
 
-2. **重写 Docker**
-   - `.dockerignore` 不再排除 `scripts/fix-nitro-output.mjs`；
-   - 修正 `node_modules/.prisma` 等不存在的复制路径；
-   - 运行阶段包含启动所需文件与 Prisma Schema；
-   - 使用非 root 用户运行；
-   - `docker-compose.yml` 补齐 `JWT_SECRET`、`INTERNAL_API_KEY`、`DATABASE_URL` 的注入方式；
-   - 数据库 volume 路径与 `DATABASE_URL` 保持一致；
-   - 健康检查指向真实可访问端点。
-
-3. **重写 CI**
+2. **重写 CI**
    - 构建时显式设置 `BUILD_IN_PLACE=true`，产物留在工作区；
    - 上传构建 artifact；
    - 构建后执行 `fix-nitro-output.mjs`；
    - 启动产物做冒烟测试；
-   - `deploy.yml` 要么实现真实部署，要么删除占位 Job，禁止“假绿”。
+   - `deploy.yml` 要么实现真实部署，要么删除占位 Job，禁止“假绿”；
+   - 不依赖 CI 的等价验证：`npm run smoke:artifact`（构建 → 打包 → 解包到独立目录 → 新库迁移/seed → 启动 → 200/登录）。
 
-4. **数据库初始化**
+3. **数据库初始化**
    - 建立 `prisma/migrations` 基线（在数据库副本上生成 `init` 迁移）；
    - 生产使用 `prisma migrate deploy`，禁止 `db push --accept-data-loss`；
    - `prisma.config.ts` 的 `datasource.url` 改为读取 `DATABASE_URL`，保留开发默认值；
    - 增加可重复执行的 seed：创建管理员账号，支持 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 环境变量；
    - seed 不得在生产环境使用公开默认密码。
 
-5. **文档**
-   - 更新 `DEPLOYMENT.md`：Prisma 版本、Docker 命令、初始化顺序、环境变量；
+4. **文档**
+   - 更新 `DEPLOYMENT.md`：Prisma 版本、初始化顺序、环境变量；
    - 更新 `README.md` 的默认账号与初始化步骤。
 
 ### 5.4 Exit Gate
@@ -230,9 +220,7 @@
   - `npm run build`
   - `npm run start`
   - 访问 `/` 返回 HTTP 200；
-- `docker build` 成功；
-- `docker compose up -d` 后健康检查通过；
-- CI 能下载到构建 artifact；
+- 构建产物可打包、解包到独立目录后独立启动：`npm run smoke:artifact` 通过（`/` 200、只读 API 200、seed 管理员可登录）；
 - 空数据库执行 `prisma migrate deploy` + seed 后可以登录；
 - `npm run typecheck`、`npm run test`、`npm run lint` 通过。
 
@@ -451,7 +439,7 @@
 2. **文档同步**
    - 修正 README 默认账号、初始化步骤、缺失的 `reference/` 链接；
    - 修正 CODE_WIKI 中不存在的 `app/stores/chat.ts`、composables 数量、`server/middleware` 描述、seed 路径；
-   - 修正 DEPLOYMENT 中 Prisma 5.x、Docker 命令；
+   - 修正 DEPLOYMENT 中 Prisma 5.x、部署命令；
    - 修正 ROUTES 页面数量；
    - 更新 API.md 的鉴权、错误格式、新增 logout 等接口。
 
@@ -597,22 +585,22 @@ node scripts/smoke-prod.mjs
 
 ## 12. 问题与阶段映射
 
-| 诊断问题                                                 | 处理阶段               |
-| -------------------------------------------------------- | ---------------------- |
-| Docker / CI / `start.mjs` / 环境变量 / seed / migrations | Phase 1                |
-| 团队/成员/比赛接口未鉴权                                 | Phase 2                |
-| `scores.get` 跨团队越权                                  | Phase 2                |
-| 注销不失效会话                                           | Phase 2                |
-| SVG 上传 / MIME 信任 / 上传目录                          | Phase 2                |
-| 登录/报名/投票无限流                                     | Phase 2                |
-| 内部 API Key 放 query / XFF 信任                         | Phase 2                |
-| `finished` / `completed` 混用                            | Phase 3                |
-| 软删除污染赛程/积分                                      | Phase 3                |
-| Zod 运行时校验未接入                                     | Phase 4                |
-| README / CODE_WIKI / DEPLOYMENT / ROUTES 漂移            | Phase 4                |
-| 1093 条 lint warning / 692 处 `any`                      | Phase 0 基线 + Phase 5 |
-| 测试覆盖不足 / 无集成测试                                | Phase 0 + 各阶段       |
-| 超大页面                                                 | Phase 5                |
+| 诊断问题                                        | 处理阶段               |
+| ----------------------------------------------- | ---------------------- |
+| CI / `start.mjs` / 环境变量 / seed / migrations | Phase 1                |
+| 团队/成员/比赛接口未鉴权                        | Phase 2                |
+| `scores.get` 跨团队越权                         | Phase 2                |
+| 注销不失效会话                                  | Phase 2                |
+| SVG 上传 / MIME 信任 / 上传目录                 | Phase 2                |
+| 登录/报名/投票无限流                            | Phase 2                |
+| 内部 API Key 放 query / XFF 信任                | Phase 2                |
+| `finished` / `completed` 混用                   | Phase 3                |
+| 软删除污染赛程/积分                             | Phase 3                |
+| Zod 运行时校验未接入                            | Phase 4                |
+| README / CODE_WIKI / DEPLOYMENT / ROUTES 漂移   | Phase 4                |
+| 1093 条 lint warning / 692 处 `any`             | Phase 0 基线 + Phase 5 |
+| 测试覆盖不足 / 无集成测试                       | Phase 0 + 各阶段       |
+| 超大页面                                        | Phase 5                |
 
 ---
 
@@ -620,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果 |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | --------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过  |
-| Phase 1 运维层局部重写       | 未开始 | —          | —          | —      | —         |
-| Phase 2 安全边界局部重写     | 未开始 | —          | —          | —      | —         |
-| Phase 3 数据一致性修复       | 未开始 | —          | —          | —      | —         |
-| Phase 4 运行时校验与文档收口 | 未开始 | —          | —          | —      | —         |
-| Phase 5 技术债与持续演进     | 未开始 | —          | —          | —      | —         |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                 |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                  |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                          |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                     |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                 |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过 |
+| Phase 5 技术债与持续演进     | 未开始 | —          | —          | —      | —                                                                                                                         |
 
-**当前阶段：Phase 0 已完成；Phase 1 未开始（需用户确认后启动）**
+**当前阶段：Phase 4 已完成（共享 Zod Schema 接入全部写接口，非法 payload 统一 400 + 字段级 `data.issues`；核心写接口契约测试与公开 API 字段白名单测试通过；README/CODE_WIKI/ROUTES/API 文档与代码一致）。Phase 5 需用户批准后启动。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -646,18 +634,67 @@ node scripts/smoke-prod.mjs
 > 说明：ESLint warning 基线为 1095，较路线制定时的 1093 多 2 条，属既有代码漂移，本阶段未新增 warning。
 > 冒烟脚本首次运行时把只读 API 路径误写为 `/api/tournaments/public/list`，已修正为 Nitro 实际路由 `/api/tournaments/public.list`。
 
+### 13.2 Phase 3 迁移记录（2026-11-26）
+
+迁移脚本：`scripts/migrations/20261126000000-unify-match-status.mjs`
+
+在 `prisma/dev.db` 副本上构造 `completed=2 / finished=1 / pending=1` 后执行：
+
+| 步骤           | 结果                                                       |
+| -------------- | ---------------------------------------------------------- |
+| `--dry-run`    | 待迁移 `completed` 行数 2，未写库                          |
+| `--apply`      | 自动备份数据库，更新 2 行；迁移后 `finished=3 / pending=1` |
+| 再次 `--apply` | 待迁移 0 行，提示可安全重复执行                            |
+| 迁移后校验     | `completed` 记录为 0                                       |
+
+> 生产执行前仍须人工备份数据库；SQLite 失败时按“恢复备份 + 回滚代码”处理。
+
+### 13.3 Phase 4 校验与文档收口记录（2026-11-26）
+
+- `server/utils/validate.ts` 升级：`validateBody` / `validateQuery` 统一返回 400，错误体包含
+  `data.issues: [{ path, message, code }]`；空请求体按 `{}` 处理，删除类接口无需强制带 body。
+- 写接口接入：认证/账户、后台用户、团队与成员、赛事/比赛、报名与报名字段、辩题投票、问卷提交、
+  独立赛事、计时器项目/配置、定时发布、Bot 与内部 API 的 `POST/PUT/DELETE` 均改用共享 Schema。
+- 契约测试：新增 `tests/server/api/validation-contract.test.ts`（10 个用例），覆盖登录、成员、比赛创建/更新、
+  赛果、报名、投票、评分及公开 API 字段白名单；`tests/server/utils/validate.test.ts`（7 个用例）锁定错误结构。
+- 评分接口兼容历史客户端：`dimensions` 支持数组或 JSON 字符串，字符串项 `{ name, scoreA, scoreB }`
+  归一化为 `{ name, score }`，避免 judge 页提交直接 500。
+- 文档：README 移除不存在的 `reference/` 链接并补充 API/路由/架构入口；CODE_WIKI 更新 composables（16）、
+  stores（auth/debate）、server utils（16）与 docs 目录说明；ROUTES 页面数更新为 48；API 错误格式补充字段级 issues。
+- 门禁：tests 345 通过；lint 0 error / 1078 warning（低于基线 1095）；coverage 65.6% statements。
+
 ---
 
 ## 14. Decision Log
 
-| 日期       | 决策                                                                                                                           | 原因                                                                                                                 | 影响                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 2026-11-21 | 采用“补丁 + 局部重写”，不做全量重写                                                                                            | 现有架构与技术栈未失效，问题集中在运维/权限/数据口径                                                                 | 所有后续工作按 Phase 0–5 执行                                                                                  |
-| 2026-11-21 | 比赛完成状态统一为 `finished`                                                                                                  | Web 赛果与赛程生成已使用 `finished`，改动面最小                                                                      | Phase 3 修改 Schema、Bot 统计与历史数据                                                                        |
-| 2026-11-21 | 构建输出解析必须统一，禁止 `start.mjs` 写死临时目录                                                                            | 当前 Docker/CI/本地三条路径不一致                                                                                    | Phase 1 提取统一解析逻辑                                                                                       |
-| 2026-11-21 | 领域核心模块（赛程/计时/Bot）只补丁，不重写                                                                                    | 领域规则复杂、回归风险高                                                                                             | Phase 5 如需重构必须另行审批                                                                                   |
-| 2026-11-21 | Phase 0 修复两处回归测试暴露的最小缺陷：单败首轮被误判为瑞士制而跳过晋级；积分重算只认 `teamA`/`teamB` 导致 Web 赛果按平局计分 | 两处均有失败测试复现，改动限定在条件收窄与胜方口径兼容；不改变存储契约与赛制算法                                     | 单败首轮恢复自动晋级；Web 赛果积分恢复为胜 3/负 0；Phase 3 仍需统一 Web/Bot 的 winner 字段存储口径与软删除过滤 |
-| 2026-11-21 | Phase 0 收尾：补循环赛「不跨轮写队」回归测试；`@vitest/coverage-v8` 对齐 `vitest@4.1.10`                                       | 评审发现单败修复放开了循环赛的晋级调用路径，需锁定既有「不写入其他轮次」行为；覆盖率依赖版本漂移可能导致后续采集异常 | 用例增至 244；冒烟脚本假绿加固与晋级显式白名单分别延后至 Phase 1 / Phase 3                                     |
+| 日期       | 决策                                                                                                                                                                                            | 原因                                                                                                                         | 影响                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-21 | 采用“补丁 + 局部重写”，不做全量重写                                                                                                                                                             | 现有架构与技术栈未失效，问题集中在运维/权限/数据口径                                                                         | 所有后续工作按 Phase 0–5 执行                                                                                             |
+| 2026-11-21 | 比赛完成状态统一为 `finished`                                                                                                                                                                   | Web 赛果与赛程生成已使用 `finished`，改动面最小                                                                              | Phase 3 修改 Schema、Bot 统计与历史数据                                                                                   |
+| 2026-11-21 | 构建输出解析必须统一，禁止 `start.mjs` 写死临时目录                                                                                                                                             | 当前 CI/本地两条路径不一致                                                                                                   | Phase 1 提取统一解析逻辑                                                                                                  |
+| 2026-11-21 | 领域核心模块（赛程/计时/Bot）只补丁，不重写                                                                                                                                                     | 领域规则复杂、回归风险高                                                                                                     | Phase 5 如需重构必须另行审批                                                                                              |
+| 2026-11-21 | Phase 0 修复两处回归测试暴露的最小缺陷：单败首轮被误判为瑞士制而跳过晋级；积分重算只认 `teamA`/`teamB` 导致 Web 赛果按平局计分                                                                  | 两处均有失败测试复现，改动限定在条件收窄与胜方口径兼容；不改变存储契约与赛制算法                                             | 单败首轮恢复自动晋级；Web 赛果积分恢复为胜 3/负 0；Phase 3 仍需统一 Web/Bot 的 winner 字段存储口径与软删除过滤            |
+| 2026-11-21 | Phase 0 收尾：补循环赛「不跨轮写队」回归测试；`@vitest/coverage-v8` 对齐 `vitest@4.1.10`                                                                                                        | 评审发现单败修复放开了循环赛的晋级调用路径，需锁定既有「不写入其他轮次」行为；覆盖率依赖版本漂移可能导致后续采集异常         | 用例增至 244；冒烟脚本假绿加固与晋级显式白名单分别延后至 Phase 1 / Phase 3                                                |
+| 2026-11-21 | Phase 1：初始迁移 `20261121000000_init` 作为既有库基线；生产禁止 `db push`；seed 改由 `ADMIN_USERNAME`/`ADMIN_PASSWORD` 驱动                                                                    | 旧库由 `db push` 创建，直接 `migrate deploy` 会报 P3005；公开默认密码不可用于生产                                            | 既有库先 `migrate resolve --applied` 基线化；空库走 `migrate deploy + db:seed`；迁移/seed 由部署流程显式执行              |
+| 2026-11-21 | Phase 1：删除占位 `deploy.yml`；CI 为每个 job 增加 `timeout-minutes` 并统一 npm 安装优化参数                                                                                                    | 占位部署会产生假绿；8 个 job 无超时，网络/冷缓存抖动时可能长时间挂起                                                         | 部署改由 DEPLOYMENT 的 PM2/Node 流程承担；CI 超时按实测耗时 3–8 倍设置                                                    |
+| 2026-11-21 | 用户决定不采用 Docker：删除 Dockerfile、.dockerignore、docker-compose.yml 及全部 Docker 文档/Gate                                                                                               | 实际部署环境不使用 Docker，保留会持续产生维护成本                                                                            | Phase 1 范围收敛为本地 + CI；后续部署按 DEPLOYMENT 的 Node/PM2 流程执行                                                   |
+| 2026-11-21 | 构建与运行时输出目录统一为：`NITRO_OUTPUT_DIR` → `BUILD_IN_PLACE` → Windows 临时目录 → `.output`                                                                                                | 评审发现两端顺序相反：Windows 本地构建写临时目录后，残留 `.output` 会被优先启动，导致运行旧代码                              | 运行时探测与 `resolveBuildOutputDir` 顺序一致；新增「临时目录优先于残留 .output」回归用例；冒烟修复脚本复用同一套环境变量 |
+| 2026-11-25 | Phase 1 的 artifact 验证改为本地离线 `npm run smoke:artifact`，不再要求 CI 下载 artifact                                                                                                        | 用户明确不采用 CI；Gate 的真实目的是验证产物完整、可搬运、可独立启动，本地可等价验证                                         | 新增 `scripts/smoke-artifact.mjs` 与 npm script；Gate 文案更新；CI workflow 保留但不再作为 Phase 1 Gate 证据              |
+| 2026-11-25 | Phase 2：注销时递增 `tokenVersion` 并将会话置为 `isActive=false`；前端 `useAuth.logout()` 调用 `POST /api/auth/logout`；登录前清理陈旧会话                                                      | 仅清本地 Cookie 时旧 JWT 仍可调用接口；残留活跃会话会导致注销后再次登录误报 `needConfirm`                                    | 注销后旧令牌立即 401；注销→再登录不再二次确认；`requireRole` 改为异步并带 `tokenVersion` 校验                             |
+| 2026-11-25 | Phase 2：团队/成员/团队赛事/比赛详情/赛事评分接口补登录与范围校验；成员邮箱仅本人或 system_admin 可见；新增 `server/utils/team-auth.ts`                                                         | 原接口匿名可读，泄露团队成员邮箱与对局关联用户；`scores` 只校验角色未校验赛事归属                                            | 匿名 401、跨团队 403、本团队只读允许；`scores?matchId=` 必须属于当前赛事；响应字段保持兼容（邮箱置 null）                 |
+| 2026-11-25 | Phase 2：上传禁止 SVG，按文件魔数识别真实类型，服务端生成 UUID 文件名，支持 `UPLOAD_DIR`，`/uploads/**` 增加 nosniff/CSP                                                                        | 原实现信任客户端 MIME 与文件名，SVG/HTML 可上传；用户扩展名可被保留                                                          | SVG/HTML/伪装图片返回 400；PNG/MP3 正常；文件名不可控；生产需把 `/uploads` 映射到 `UPLOAD_DIR`                            |
+| 2026-11-25 | Phase 2：登录失败按 IP+用户名限流（10 次/10 分钟），公开报名 10 次/10 分钟，投票 30 次/分钟；`TRUST_PROXY` 默认关闭；内部 API 优先 Header                                                       | 登录/报名/投票无限制，易被暴力破解或脚本刷单；无条件信任 `X-Forwarded-For` 可绕过限流                                        | 超限返回 429 + `Retry-After`；直连部署忽略伪造 XFF；内部 API 支持 `X-Internal-Key` / `Bearer`，query/body 仅过渡兼容      |
+| 2026-11-25 | Phase 2：`lastSeenAt` 维持“登录/确认登录/强制下线时更新”，不做每请求写库                                                                                                                        | 每请求更新会造成写放大；单设备策略下会话活跃度对该字段依赖低                                                                 | 后续如需在线状态精度，Phase 5 结合共享存储与节流再评估                                                                    |
+| 2026-11-25 | Phase 2 审查修复：限流失败路径纳入统一桶上限；429 统一返回 `Retry-After`；上传按 `Content-Length` 预拒绝并区分 multipart 解析错误；团队子资源补 404；新增中间件 Cookie 回归测试                 | 审查发现失败计数可无界增长、文档与 429 响应不一致、大请求体在校验前被完整缓冲、system_admin 查不存在团队返回空列表           | 限流内存有上限（1 万桶，超限淘汰最旧）；上传超限返回 413；不存在的团队返回 404；Cookie 鉴权路径有自动化测试               |
+| 2026-11-25 | Phase 2：团队 `botConfig` 继续仅返回 `botAppId` / `botChannelId`，不向任何角色返回 `botAppSecret`；可见范围维持全体团队成员                                                                     | 团队设置页与 Bot 状态展示需要非敏感配置；secret 从未进入响应白名单                                                           | 如需进一步收紧为 admin/system_admin，需产品确认后单独变更                                                                 |
+| 2026-11-26 | Phase 3：`MatchStatus` 统一为 `pending / in_progress / finished`；Bot 评分写入、重复结算守卫、通知与统计全部改用 `finished`；`standings` 的进行中统计改为 `in_progress`（响应键仍为 `ongoing`） | Web 赛果、赛程晋级、积分榜均以 `finished` 为准，仅 Bot 评分仍写 `completed`；历史 `ongoing` 从未落库，前端旧键保留以维持契约 | 迁移后 `completed` 清零；前端状态展示（`TimerRunner`、`score-analysis`）同步只认 `finished`                               |
+| 2026-11-26 | Phase 3：`findTargetMatch`、瑞士制整轮配对、小组晋级、佩寄制晋级、比赛详情、`standings`/Bot 评分统计统一补 `deletedAt: null`                                                                    | 软删除比赛此前可被晋级填充、计入小组积分或泄露详情/评分统计                                                                  | 软删除比赛不再参与赛程、积分与统计；恢复后重新进入统计                                                                    |
+| 2026-11-26 | Phase 3：新增一次性迁移脚本 `scripts/migrations/20261126000000-unify-match-status.mjs`，默认 dry-run、`--apply` 前自动备份、可重复执行                                                          | SQLite 不支持回滚迁移，必须可预演、可重复并保留备份                                                                          | 数据库副本验证：`completed=2` → `finished=3`，二次执行为 0 行；生产执行前仍需人工备份                                     |
+| 2026-11-26 | Phase 3 范围扩展（用户明确批准）：前端比赛状态 `ongoing` 统一改为 `in_progress`，涉及 `result.vue`、`match-chart.vue`、`judge.vue`；`standings` 响应键 `ongoing` 保留                           | 后端统计已改为 `in_progress`，但前端筛选仍按 `ongoing`，会出现“顶部 1 场、筛选 0 场”的不一致；本次批准一并修正               | 前端筛选/颜色/文案与数据库状态一致；BracketView 内部仍将 `in_progress` 映射为 `running`；API 响应字段保持兼容             |
+| 2026-11-26 | Phase 4：`validateBody` / `validateQuery` 统一 400 + `data.issues` 字段级错误；空 body 按 `{}` 解析                                                                                             | 原实现只拼 message 字符串，前端无法定位字段；删除接口通常不带 body，需允许缺省                                               | 所有写接口使用同一错误契约；测试 bridge 同步注入 `validateBody` / `validateQuery`                                         |
+| 2026-11-26 | Phase 4：全部 `POST/PUT/DELETE` 写接口接入共享 Schema；赛事状态/赛制输入兼容历史值（`running`、`knockout:single` 等）                                                                           | 数据库与旧前端仍存在历史字符串；直接收紧会破坏现有页面保存                                                                   | 非法 payload 统一 400；历史合法值继续可用；新增契约测试覆盖核心写接口                                                     |
+| 2026-11-26 | Phase 4：评分接口兼容 `dimensions` 历史 JSON 字符串与 `{ name, scoreA, scoreB }` 结构，归一化为 `{ name, score }`                                                                               | `judge.vue` 实际发送字符串且维度字段为 scoreA/scoreB，与共享 Schema 不一致，原链路会 500                                     | Schema 保持 `{name, score}[]` 输出；旧客户端 payload 可正常提交且总分校验成立；新增归一化测试                             |
+| 2026-11-26 | Phase 4：文档收口（README/CODE_WIKI/ROUTES/API）；删除不存在的 `reference/` 链接，更新数量与错误格式                                                                                            | 路线要求文档命令、账号、路径、数量与代码一致                                                                                 | 文档与实际目录/数量一致；API 文档补充 400 字段级错误示例                                                                  |
 
 ---
 

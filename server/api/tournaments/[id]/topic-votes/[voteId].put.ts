@@ -1,8 +1,8 @@
-import { readBody } from 'h3'
 import { prisma } from '../../../../lib/prisma'
 import { requireWriteTournament } from '../../../../utils/tournament-auth'
 import { syncTopicVoteQuestionnaire } from '../../../../utils/questionnaire'
 import { normalizeTopicItem, topicDisplayText } from '../../../../utils/topic-vote'
+import { UpdateTopicVoteRequest } from '../../../../../shared/schemas/topic-votes'
 
 // 管理端：编辑辩题投票（标题/说明/辩题/配置/状态/截止时间等）
 // 注意：已有投票记录时修改候选辩题可能导致索引错位，前端需提示
@@ -12,17 +12,7 @@ export default defineEventHandler(async (event) => {
     const voteId = getRouterParam(event, 'voteId') as string
     const { user } = await requireWriteTournament(event, prisma, id)
 
-    const body = await readBody<{
-      title?: string
-      description?: string | null
-      topics?: any[]
-      matchId?: string | null
-      allowedVoters?: string[] | null
-      multipleChoice?: boolean
-      deadline?: string | null
-      showResults?: boolean
-      status?: string // draft | open | closed
-    }>(event)
+    const body = await validateBody(event, UpdateTopicVoteRequest)
 
     // 1. 确认投票存在且属于本赛事
     const existing = await prisma.topicVote.findFirst({

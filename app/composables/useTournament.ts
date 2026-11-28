@@ -47,7 +47,7 @@ export function useTournament() {
     restoreMatch: (id: string, currentVersion: number) => api.matches.restore(id, currentVersion),
     submitResult: (
       matchId: string,
-      winner: string,
+      winner: 'A' | 'B' | 'draw',
       scoreA: number,
       scoreB: number,
       bestDebaterA?: string | null,
