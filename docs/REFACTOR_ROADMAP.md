@@ -472,7 +472,7 @@
 - 拆分超大页面：
   - `schedule.vue`（约 2447 行）
   - `topic-votes.vue`（约 1792 行）
-  - `result.vue`（约 1139 行）
+  - `result.vue`（约 1249 行；2026-11-28 已拆分为 9 个组件 + 2 个 composable + 1 个纯逻辑工具）
   - `bot/index.vue`（约 1248 行）
 - 按目录逐步消除 `any`，并逐条把 ESLint 规则从 `warn` 升回 `error`；
 - 增加组件测试、E2E、视觉回归；
@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                 |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                  |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                          |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                     |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                 |
-| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过 |
-| Phase 5 技术债与持续演进     | 未开始 | —          | —          | —      | —                                                                                                                         |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                  |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                   |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                           |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                      |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                  |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                  |
+| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 首批模块 `result.vue` 拆分完成；typecheck/test(393)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod 通过 |
 
-**当前阶段：Phase 4 已完成（共享 Zod Schema 接入全部写接口，非法 payload 统一 400 + 字段级 `data.issues`；核心写接口契约测试与公开 API 字段白名单测试通过；README/CODE_WIKI/ROUTES/API 文档与代码一致）。Phase 5 需用户批准后启动。**
+**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。首个模块 `result.vue` 已拆分完成，后续模块需逐次确认。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -663,6 +663,19 @@ node scripts/smoke-prod.mjs
   stores（auth/debate）、server utils（16）与 docs 目录说明；ROUTES 页面数更新为 48；API 错误格式补充字段级 issues。
 - 门禁：tests 345 通过；lint 0 error / 1078 warning（低于基线 1095）；coverage 65.6% statements。
 
+### 13.4 Phase 5 首个模块：`result.vue` 拆分记录（2026-11-28）
+
+- 分支：`phase/5-tech-debt`（Phase 5 未在 §10.1 预定义分支名，按同构命名）。
+- 先测试后拆分：
+  - 新增 `app/utils/tournamentResult.ts`，提纯筛选、轮次分组、状态统计、轮次命名、状态/胜方样式、积分榜 CSV、评分映射等纯逻辑。
+  - 新增 `tests/app/utils/tournamentResult.test.ts`（35 个用例，工具覆盖率 100% statements）。
+  - 新增 `tests/app/components/result.test.ts`（13 个用例，SSR 渲染锁定拆分后的模板输出与空态）。
+- 组件拆分（`app/components/result/`）：`ResultOverview`、`ResultProgress`、`ResultStandings`、`ResultGroupStandings`、`ResultBestDebaters`、`ResultJudgeRankings`、`ResultMatchList`、`ResultScoreStats`、`ResultSurveyDesigner`。
+- 逻辑拆分（`app/composables/`）：`useTournamentResult`（数据加载与派生状态）、`useScoreSurveyDesigner`（评分问卷设计器状态与保存）。
+- 结果：`result.vue` 由 1249 行降至 129 行；页面行为、API 调用、导出 CSV 格式与问卷保存载荷保持不变。
+- 门禁：tests 393 通过（原 345 + 48）；lint 0 error / 1062 warning（低于 Phase 4 的 1078）；coverage 66.85% statements；typecheck / format / build / validate:templates / prisma validate / smoke:prod 通过。
+- 说明：`vitest.config.ts` 增加 `@vitejs/plugin-vue` 以支持组件测试；组件测试使用 SSR + 渲染桩，不引入 DOM 依赖。
+
 ---
 
 ## 14. Decision Log
@@ -695,6 +708,8 @@ node scripts/smoke-prod.mjs
 | 2026-11-26 | Phase 4：全部 `POST/PUT/DELETE` 写接口接入共享 Schema；赛事状态/赛制输入兼容历史值（`running`、`knockout:single` 等）                                                                           | 数据库与旧前端仍存在历史字符串；直接收紧会破坏现有页面保存                                                                   | 非法 payload 统一 400；历史合法值继续可用；新增契约测试覆盖核心写接口                                                     |
 | 2026-11-26 | Phase 4：评分接口兼容 `dimensions` 历史 JSON 字符串与 `{ name, scoreA, scoreB }` 结构，归一化为 `{ name, score }`                                                                               | `judge.vue` 实际发送字符串且维度字段为 scoreA/scoreB，与共享 Schema 不一致，原链路会 500                                     | Schema 保持 `{name, score}[]` 输出；旧客户端 payload 可正常提交且总分校验成立；新增归一化测试                             |
 | 2026-11-26 | Phase 4：文档收口（README/CODE_WIKI/ROUTES/API）；删除不存在的 `reference/` 链接，更新数量与错误格式                                                                                            | 路线要求文档命令、账号、路径、数量与代码一致                                                                                 | 文档与实际目录/数量一致；API 文档补充 400 字段级错误示例                                                                  |
+| 2026-11-28 | Phase 5 启动：用户明确批准，首个模块选定 `result.vue`；新建 `phase/5-tech-debt` 分支                                                                                                            | Phase 5 要求逐模块审批；`result.vue` 在四个超大页面中耦合最低，适合作拆分试点                                                | 仅拆分 `result.vue` 一个模块；其他页面（schedule/topic-votes/bot）仍需单独确认                                            |
+| 2026-11-28 | Phase 5：`result.vue` 1249 → 129 行；纯逻辑入 `app/utils/tournamentResult.ts`，数据/设计器入 composable，模板拆为 9 个展示组件                                                                  | 先补 48 个特征测试再拆分，确保拆分前后行为一致；同时消除页面内约 10 处 `any`                                                 | 页面行为/API/CSV 格式不变；组件可独立测试；coverage 65.6% → 66.85%；lint warning 1078 → 1062                              |
 
 ---
 
