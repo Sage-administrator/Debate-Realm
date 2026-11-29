@@ -1,6 +1,9 @@
 ﻿/**
- * 璁℃椂鍣ㄥ叡浜厤缃被鍨嬶紙Phase 5 绫诲瀷缁熶竴锛? *
- * 涓庤鏃堕厤缃〉闈?/ TimerPreviewCard 鐨?fullConfig 缁撴瀯淇濇寔涓€鑷淬€? * 宸茬煡瀛楁浣跨敤鏄庣‘绫诲瀷锛涚储寮曠鍚嶄繚鐣欏巻鍙茶嚜瀹氫箟瀛楁鐨勫吋瀹圭┖闂淬€? */
+ * 计时器共享配置类型（Phase 5 类型统一）
+ *
+ * 与计时配置页面 / TimerPreviewCard 的 fullConfig 结构保持一致。
+ * 已知字段使用明确类型；索引签名保留历史自定义字段的兼容空间。
+ */
 
 export interface TimerStageConfig {
   id: string | number
@@ -35,6 +38,8 @@ export interface TimerStageConfig {
 export interface TimerUiConfig {
   bannerVisible: boolean
   eventNameVisible: boolean
+  showBanner?: boolean
+  showTitle: boolean
   bannerPos: number
   bannerHeight: number
   bannerColorPos: string
@@ -45,13 +50,14 @@ export interface TimerUiConfig {
   bannerFontSize: number
   positiveLabel: string
   negativeLabel: string
-  backgroundType: 'default' | 'solid' | 'image' | 'custom' | 'gradient'
+  // 背景类型在历史配置/接口回填中可能是任意字符串，保持宽松
+  backgroundType: string
+  backgroundGradient?: string
   solidColor: string
   gradientStart: string
   gradientEnd: string
   imageFileName: string
   contentPaddingTop: number
-  showTitle: boolean
   titleColor: string
   titleFontFamily: string
   titleMarginBottom: number
@@ -102,6 +108,12 @@ export interface TimerTeamLogoConfig {
   logoOffsetY: number
   [key: string]: unknown
 }
+
+/** 组件入参用：所有已知字段可选（调用方可能只传部分配置） */
+export type TimerUiConfigInput = Partial<TimerUiConfig>
+export type TimerSkinConfigInput = Partial<TimerSkinConfig>
+export type TimerAudioConfigInput = Partial<TimerAudioConfig>
+export type TimerTeamLogoConfigInput = Partial<TimerTeamLogoConfig>
 
 export interface SharedTimerConfig {
   name: string

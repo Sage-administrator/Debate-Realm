@@ -241,6 +241,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import TimerBanner from './TimerBanner.vue'
+import type {
+  TimerSkinConfigInput,
+  TimerTeamLogoConfigInput,
+  TimerUiConfigInput,
+} from '~/utils/timerConfig'
+
+// 当前环节：只使用展示所需字段，兼容 debate store 的 DebateStage 等来源
+interface TimerDisplayStageInfo {
+  id?: number | string
+  name?: string
+  type?: string
+  speaker?: string
+  questioner?: string
+  responder?: string
+  responders?: string[]
+  firstSpeaker?: string
+  pptImage?: string
+}
 
 // ═══════════ Props 定义 ═══════════
 const props = defineProps<{
@@ -257,31 +275,14 @@ const props = defineProps<{
   hideBanner?: boolean
 
   // 当前环节信息（用于计算含辩方辩位的完整标题）
-  currentStageInfo?: {
-    id?: number | string
-    name?: string
-    type?: string
-    speaker?: string
-    questioner?: string
-    responder?: string
-    firstSpeaker?: string
-    [key: string]: any
-  } | null
+  currentStageInfo?: TimerDisplayStageInfo | null
 
   // UI 配置
-  uiConfig?: Record<string, any>
+  uiConfig?: TimerUiConfigInput
   // 皮肤/背景配置
-  skinConfig?: Record<string, any>
+  skinConfig?: TimerSkinConfigInput
   // 队徽配置
-  teamLogoConfig?: {
-    positiveLogoUrl?: string
-    negativeLogoUrl?: string
-    showTeamLogo?: boolean
-    logoSize?: number // 队徽大小（px），默认 57.6
-    logoOffsetX?: number // 水平位置（px），正=右 负=左
-    logoOffsetY?: number // 垂直位置（px），正=下 负=上
-    [key: string]: any
-  }
+  teamLogoConfig?: TimerTeamLogoConfigInput
 
   // 计时器状态
   isDualTimerStage?: boolean

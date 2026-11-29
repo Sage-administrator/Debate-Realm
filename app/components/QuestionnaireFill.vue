@@ -7,13 +7,35 @@
  * - 提交到 /api/tournaments/{tid}/questionnaires/{qid}/submit
  */
 import { sanitizeHtml } from '~/utils/richtext'
+import {
+  buildScaleValues,
+  parseQuestionnaireOptions,
+  resolveScaleMeta as resolveMeta,
+} from '~/utils/questionnaire'
+import type { ScoreQuestion } from '~/utils/tournamentResult'
+
+interface QuestionnaireSettings {
+  audience?: string
+  align?: string
+  submitText?: string
+  thankYouText?: string
+}
+
+interface QuestionnaireDetail {
+  id: string
+  tournamentId?: string
+  title?: string
+  description?: string
+  settings?: QuestionnaireSettings | null
+  questions?: ScoreQuestion[]
+}
 
 const props = defineProps<{
-  questionnaire: any
+  questionnaire: QuestionnaireDetail | null
   matchId: string
 }>()
 
-const emit = defineEmits<{ submitted: [payload: any] }>()
+const emit = defineEmits<{ submitted: [payload: unknown] }>()
 
 const toast = useToast()
 const authStore = useAuthStore()
@@ -22,19 +44,39 @@ const questionnaireId = computed(() => props.questionnaire?.id)
 const tournamentId = computed(() => props.questionnaire?.tournamentId)
 const audience = computed(() => props.questionnaire?.settings?.audience || 'loggedIn')
 
-const questions = computed<any[]>(() =>
-  (props.questionnaire?.questions || []).map((q: any) => ({
-    ...q,
+interface FillQuestion {
+  id?: string
+  fieldKey: string
+  title?: string
+  questionType?: string
+  options?: unknown
+  required?: boolean
+  description: string
+  meta?: Record<string, unknown> | null
+}
+
+const questions = computed<FillQuestion[]>(() =>
+  (props.questionnaire?.questions || []).map((q) => ({
+    id: q.id,
+    fieldKey: q.fieldKey || '',
+    title: q.title,
+    questionType: q.questionType,
+    options: q.options,
+    required: q.required,
     // 题目说明（富文本）存于 meta.description
     description: sanitizeHtml(q.meta?.description || ''),
+    meta: q.meta,
   })),
 )
 
 // ── 整卷设置（标题 / 富文本说明 / 提交文案 / 对齐）──
-const qSettings = computed(() => props.questionnaire?.settings || {})
+const qSettings = computed<QuestionnaireSettings>(() => props.questionnaire?.settings || {})
 const qTitle = computed(() => props.questionnaire?.title || '')
 const qDescHtml = computed(() => sanitizeHtml(props.questionnaire?.description || ''))
-const qAlign = computed<'left' | 'center' | 'right'>(qSettings.value.align || 'center')
+const qAlign = computed<'left' | 'center' | 'right'>(() => {
+  const align = qSettings.value.align
+  return align === 'left' || align === 'right' ? align : 'center'
+})
 const qAlignClass = computed(
   () => ({ left: 'text-left', center: 'text-center', right: 'text-right' })[qAlign.value],
 )
@@ -44,7 +86,7 @@ const qThankYou = computed(
 )
 
 // ── 表单状态 ──
-const formData = reactive<Record<string, any>>({})
+const formData = reactive<Record<string, string>>({})
 const submitting = ref(false)
 const alreadySubmitted = ref(false)
 
@@ -52,57 +94,34 @@ const alreadySubmitted = ref(false)
 const needsLogin = computed(() => audience.value !== 'public')
 const blockedByLogin = computed(() => needsLogin.value && !authStore.user)
 
-// ── 选项解析 ──
-function parseFieldOptions(raw: string | null | undefined): { label: string; value: string }[] {
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed.map((item: any) =>
-        typeof item === 'string'
-          ? { label: item, value: item }
-          : { label: item.label, value: item.value },
-      )
-    }
-  } catch {
-    return String(raw)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => ({ label: s, value: s }))
-  }
-  return []
+// ── 选项解析（共用工具）──
+function parseFieldOptions(raw: unknown) {
+  return parseQuestionnaireOptions(raw)
 }
 
-// ── 量表 meta 解析 ──
-function scaleMeta(q: any) {
-  const m = q.meta && typeof q.meta === 'object' ? q.meta : {}
-  return {
-    min: typeof m.min === 'number' ? m.min : 1,
-    max: typeof m.max === 'number' ? m.max : 5,
-    step: typeof m.step === 'number' ? m.step : 1,
-    leftLabel: m.leftLabel || '差',
-    rightLabel: m.rightLabel || '好',
-  }
+// ── 量表 meta 解析（共用工具）──
+function scaleMeta(q: FillQuestion) {
+  return resolveMeta(q.meta)
 }
 
 // 生成量表分值序列
-function scaleValues(q: any): number[] {
-  const { min, max, step } = scaleMeta(q)
-  const vals: number[] = []
-  for (let v = min; v <= max + 1e-9; v = Math.round((v + step) * 1e6) / 1e6) {
-    vals.push(v)
-  }
-  return vals
+function scaleValues(q: FillQuestion): number[] {
+  return buildScaleValues(q.meta)
 }
 
-function selectScale(q: any, value: number) {
-  formData[q.fieldKey] = value
+function selectScale(q: FillQuestion, value: number) {
+  formData[q.fieldKey] = String(value)
+}
+
+/** 读取文本框当前值（复选框拼接、量表分值统一转字符串处理） */
+function fieldText(fieldKey: string): string {
+  const raw = formData[fieldKey]
+  return raw === undefined || raw === null ? '' : String(raw)
 }
 
 // ── 复选框切换 ──
 function toggleCheckbox(fieldKey: string, value: string) {
-  const current = (formData[fieldKey] || '').split(',').filter(Boolean)
+  const current = fieldText(fieldKey).split(',').filter(Boolean)
   const idx = current.indexOf(value)
   if (idx >= 0) current.splice(idx, 1)
   else current.push(value)
@@ -117,7 +136,7 @@ async function handleSubmit() {
   }
   // 必填校验
   for (const q of questions.value) {
-    if (['divider', 'heading'].includes(q.questionType)) continue
+    if (['divider', 'heading'].includes(q.questionType || '')) continue
     const raw = formData[q.fieldKey]
     const val = raw === undefined || raw === null ? '' : String(raw)
     if (q.required && !val.trim()) {
@@ -154,8 +173,9 @@ async function handleSubmit() {
     alreadySubmitted.value = true
     toast.add({ title: data.updated ? '已更新您的评分' : '评分提交成功', color: 'success' })
     emit('submitted', data)
-  } catch (e: any) {
-    toast.add({ title: e?.message || '提交失败', color: 'error' })
+  } catch (e) {
+    const err = e as { message?: string } | null
+    toast.add({ title: err?.message || '提交失败', color: 'error' })
   } finally {
     submitting.value = false
   }
@@ -249,7 +269,7 @@ async function handleSubmit() {
                 type="button"
                 :class="[
                   'w-11 h-11 rounded-lg border text-sm font-semibold transition-colors',
-                  formData[q.fieldKey] === v
+                  formData[q.fieldKey] === String(v)
                     ? 'border-indigo-500 bg-indigo-500 text-white'
                     : 'border-[var(--color-border)] bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:border-indigo-400',
                 ]"

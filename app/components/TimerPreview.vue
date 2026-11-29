@@ -40,90 +40,13 @@
 // ═══════════ 导入 ═══════════
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import TimerDisplay from '~/components/TimerDisplay.vue'
-
-// ═══════════ 类型定义 ═══════════
-interface StageInfo {
-  id: number | string
-  name: string
-  duration: number
-  type:
-    | 'speech'
-    | 'question'
-    | 'summary'
-    | 'special'
-    | 'dual-timer'
-    | 'single_speech'
-    | 'single_question'
-    | 'bilateral_debate'
-    | 'free_debate'
-    | 'no_timer'
-    | 'single_timer'
-    | 'double_timer'
-    | 'ppt_replace'
-    | string
-  description?: string
-  order?: number
-  positiveDuration?: number
-  negativeDuration?: number
-  allowedRoles?: string[]
-  // 环节扩展字段（展示用）
-  speaker?: string
-  questioner?: string
-  responder?: string
-  responders?: string[] // 单方发问接受人（多选）
-  firstSpeaker?: string
-  [key: string]: any
-}
-
-interface UIConfig {
-  bannerVisible?: boolean
-  eventNameVisible?: boolean
-  showBanner?: boolean
-  showTitle?: boolean
-  bannerPos?: number
-  bannerFontSize?: number
-  bannerColorPos?: string
-  bannerColorNeg?: string
-  bannerFontColorPos?: string
-  bannerFontColorNeg?: string
-  eventColor?: string
-  titleColor?: string
-  teamNameColor?: string
-  eventFontSize?: number
-  backgroundType?: 'default' | 'image' | 'custom' | 'gradient' | 'solid'
-  imageFileName?: string
-  backgroundGradient?: string
-  positiveLabel?: string
-  negativeLabel?: string
-  [key: string]: any
-}
-
-interface SkinConfig {
-  backgroundType?: string // 'default' | 'gradient' | 'image' | 'solid'；放开为 string 以兼容 useTimerConfig 推断的宽类型
-  gradientStart?: string
-  gradientEnd?: string
-  solidColor?: string
-  imageUrl?: string
-  [key: string]: any
-}
-
-interface AudioConfig {
-  enabled?: boolean
-  /** 剩余 30 秒提示音 */
-  warningSound?: string
-  /** 剩余 5 秒提示音 */
-  finalWarningSound?: string
-  /** 时间到（0 秒）提示音 */
-  timeUpSound?: string
-  [key: string]: any
-}
-
-interface TeamLogoConfig {
-  positiveLogoUrl?: string
-  negativeLogoUrl?: string
-  showTeamLogo?: boolean
-  [key: string]: any
-}
+import type {
+  TimerAudioConfigInput,
+  TimerSkinConfigInput,
+  TimerStageConfig,
+  TimerTeamLogoConfigInput,
+  TimerUiConfigInput,
+} from '~/utils/timerConfig'
 
 // ═══════════ Props 定义 ═══════════
 const props = defineProps<{
@@ -137,20 +60,20 @@ const props = defineProps<{
   negativeLabel?: string
 
   // 环节配置
-  stages?: StageInfo[]
+  stages?: TimerStageConfig[]
   currentStageIndex?: number
 
   // UI 配置
-  uiConfig?: UIConfig
+  uiConfig?: TimerUiConfigInput
 
   // 皮肤/背景配置
-  skinConfig?: SkinConfig
+  skinConfig?: TimerSkinConfigInput
 
   // 提示音配置
-  audioConfig?: AudioConfig
+  audioConfig?: TimerAudioConfigInput
 
   // 队徽配置
-  teamLogoConfig?: TeamLogoConfig
+  teamLogoConfig?: TimerTeamLogoConfigInput
 
   // UI 缩放
   scale?: number
@@ -166,8 +89,8 @@ const positiveLabel = computed(() => props.positiveLabel || props.uiConfig?.posi
 const negativeLabel = computed(() => props.negativeLabel || props.uiConfig?.negativeLabel || '反方')
 
 // 合并 uiConfig：将用户传入的 uiConfig 与默认值合并
-const uiConfig = computed<UIConfig>(() => {
-  const defaults: UIConfig = {
+const uiConfig = computed<TimerUiConfigInput>(() => {
+  const defaults: TimerUiConfigInput = {
     bannerVisible: true,
     eventNameVisible: true,
     backgroundType: 'default',
