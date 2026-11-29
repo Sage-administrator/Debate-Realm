@@ -62,10 +62,11 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, onMounted } from 'vue'
+import type { TimerUiConfig } from '~/utils/timerConfig'
 
 const props = defineProps<{
   // UI 配置（颜色、标签、显隐、bannerPos 等）
-  uiConfig?: Record<string, any>
+  uiConfig?: Partial<TimerUiConfig>
   positiveLabel?: string
   negativeLabel?: string
   positiveTopic?: string

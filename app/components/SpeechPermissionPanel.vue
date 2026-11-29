@@ -148,6 +148,23 @@ interface ArenaOption {
   matchFormat: string
 }
 
+interface ArenaRaw extends ArenaOption {
+  roles?: ArenaRoleRaw[]
+}
+
+interface ArenaRoleRaw {
+  id: string
+  label: string
+  side: string
+  qqRoleId?: string | null
+  orderIndex?: number
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  const e = error as { data?: { statusMessage?: string; message?: string } } | null
+  return e?.data?.statusMessage || e?.data?.message || fallback
+}
+
 type RoleSide = 'affirmative' | 'negative' | 'judge' | 'audience'
 type PermState = 'allowed' | 'denied' | 'updating'
 
@@ -245,7 +262,7 @@ async function loadArenas() {
   loadingArenas.value = true
   error.value = ''
   try {
-    const res = await $fetch<{ arenas?: any[] }>('/api/bot/arena/list', {
+    const res = await $fetch<{ arenas?: ArenaRaw[] }>('/api/bot/arena/list', {
       headers: { Authorization: `Bearer ${auth.token}` },
     })
     arenas.value = (res.arenas || []).map((a) => ({
@@ -274,7 +291,7 @@ async function loadRoles() {
   loadingRoles.value = true
   error.value = ''
   try {
-    const res = await $fetch<{ arenas?: any[] }>('/api/bot/arena/status', {
+    const res = await $fetch<{ arenas?: ArenaRaw[] }>('/api/bot/arena/status', {
       query: { channelId: selectedChannelId.value },
       headers: { Authorization: `Bearer ${auth.token}` },
     })
@@ -282,8 +299,8 @@ async function loadRoles() {
     if (arena && arena.roles) {
       roles.value = arena.roles
         .slice()
-        .sort((a: any, b: any) => a.orderIndex - b.orderIndex)
-        .map((r: any) => ({
+        .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0))
+        .map((r) => ({
           id: r.id,
           label: r.label,
           side: r.side as RoleSide,
@@ -354,9 +371,9 @@ async function applyCurrentStage() {
       if (allowed.has(lbl)) r.permission = 'allowed'
       else if (denied.has(lbl)) r.permission = 'denied'
     })
-  } catch (e: any) {
+  } catch (e) {
     toast.add({
-      title: e?.data?.statusMessage || e?.data?.message || '套用环节发言权限失败',
+      title: errorMessage(e, '套用环节发言权限失败'),
       color: 'error',
     })
     // 失败回滚：重新按默认态刷新
@@ -388,10 +405,10 @@ async function toggleRole(role: RoleItem) {
     })
     // API 成功 -> 更新为最终颜色
     role.permission = nextAllow ? 'allowed' : 'denied'
-  } catch (e: any) {
+  } catch (e) {
     // 失败 -> 回滚并提示
     role.permission = prev
-    const msg = e?.data?.statusMessage || e?.data?.message || '切换发言权限失败'
+    const msg = errorMessage(e, '切换发言权限失败')
     toast.add({ title: msg, color: 'error' })
   }
 }

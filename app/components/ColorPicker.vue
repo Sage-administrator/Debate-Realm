@@ -95,7 +95,6 @@ function updatePosition() {
   if (left < 16) left = 16
 
   // 垂直位置：优先在下方
-  // ponytail: 显式声明类型，不用 as any
   let top: number | string = triggerRect.bottom + 8
   let bottom: number | string = 'auto'
 
@@ -141,17 +140,23 @@ function onInputChange() {
 const colorPickerInputRef = ref<HTMLInputElement | null>(null)
 
 // 判断浏览器是否支持 EyeDropper API
-const isEyeDropperSupported = typeof window !== 'undefined' && 'EyeDropper' in window
-
+interface EyeDropperConstructor {
+  new (): { open: () => Promise<{ sRGBHex: string }> }
+}
+const EyeDropperCtor =
+  typeof window !== 'undefined'
+    ? (window as unknown as { EyeDropper?: EyeDropperConstructor }).EyeDropper
+    : undefined
+const isEyeDropperSupported = Boolean(EyeDropperCtor)
 // 打开取色器：优先使用 EyeDropper API（屏幕取色），不支持则回退到原生 color input
 async function openColorPicker() {
   // 先关闭弹出面板，避免遮挡屏幕取色
   showPicker.value = false
 
-  if (isEyeDropperSupported) {
+  if (EyeDropperCtor) {
     try {
       // 使用 EyeDropper API 直接在屏幕上取色
-      const eyeDropper = new (window as any).EyeDropper()
+      const eyeDropper = new EyeDropperCtor()
       const result = await eyeDropper.open()
       const color = result.sRGBHex.toUpperCase()
       inputValue.value = color

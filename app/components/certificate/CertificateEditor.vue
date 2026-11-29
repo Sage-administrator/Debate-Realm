@@ -221,6 +221,8 @@
 import { ref, computed, watch } from 'vue'
 import {
   type CertificateConfig,
+  type CertificateStanding,
+  type CertificateBestDebater,
   type FillKind,
   TEMPLATES,
   SIZE_PRESET_LIST,
@@ -232,8 +234,8 @@ import {
 
 const props = defineProps<{
   config: CertificateConfig
-  standings?: any[]
-  bestDebaters?: any[]
+  standings?: CertificateStanding[]
+  bestDebaters?: CertificateBestDebater[]
 }>()
 
 const emit = defineEmits<{
