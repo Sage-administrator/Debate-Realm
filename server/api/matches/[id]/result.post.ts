@@ -11,6 +11,7 @@
 import { prisma } from '../../../lib/prisma'
 import { getUserFromEventWithSession } from '../../../utils/auth'
 import { canWriteTournament } from '../../../utils/tournament-auth'
+import { logAudit } from '../../../utils/logger'
 import {
   advanceWinnerToNextRound,
   autoPairNextSwissRound,
@@ -186,6 +187,14 @@ export default defineEventHandler(async (event) => {
     // 注：updateMany 后不再二次 findUnique 取同一行（省一次 DB 往返），
     // 返回值可直接由请求体与已知版本号推导。
     const newVersion = (match.version ?? 0) + 1
+    logAudit('match.result_recorded', {
+      matchId: id,
+      tournamentId: match.tournamentId,
+      winner: resolvedWinner,
+      scoreA,
+      scoreB,
+      advanced: Boolean(advanceResult.advanced),
+    })
     return {
       code: 0,
       message: 'success',

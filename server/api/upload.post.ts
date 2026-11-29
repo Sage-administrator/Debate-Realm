@@ -12,6 +12,7 @@ import path from 'node:path'
 import { getHeader } from 'h3'
 import { prisma } from '../lib/prisma'
 import { getUserFromEventWithSession } from '../utils/auth'
+import { logAudit } from '../utils/logger'
 import {
   detectUploadType,
   isDeclaredTypeCompatible,
@@ -30,7 +31,7 @@ function resolveUploadBaseDir(): string {
 export default defineEventHandler(async (event) => {
   try {
     // 鉴权：必须登录且会话有效才能上传文件
-    await getUserFromEventWithSession(event, prisma)
+    const authPayload = await getUserFromEventWithSession(event, prisma)
 
     // 在读取 multipart 之前先按 Content-Length 拦截超大请求，
     // 避免先把整个请求体缓冲进内存/临时文件再拒绝（10MB 文件 + 1MB multipart 余量）。
@@ -88,6 +89,13 @@ export default defineEventHandler(async (event) => {
     const fileName = `${randomUUID()}${detected.ext}`
     const filePath = path.join(targetDir, fileName)
     await fs.writeFile(filePath, buffer, { flag: 'wx' })
+
+    logAudit('upload.created', {
+      userId: authPayload.userId,
+      path: `${UPLOAD_URL_PREFIX}/${targetFolder}/${fileName}`,
+      size: buffer.byteLength,
+      type: detected.mime,
+    })
 
     return {
       success: true,

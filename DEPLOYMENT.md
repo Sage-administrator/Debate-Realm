@@ -209,7 +209,17 @@ SQLite 不支持完整的迁移自动回滚，恢复备份是唯一可靠路径�
 
 ---
 
-## 7. 常见问题
+## 7. 日志与可观测性
+
+- 服务端日志统一为 JSON 行，包含 `time / level / event` 与上下文字段。
+- `LOG_LEVEL` 控制级别（默认 `info`）；`LOG_REQUESTS=0` 可关闭 HTTP 请求日志（测试环境自动关闭）。
+- 请求日志只记录 `pathname`，不记录 query，避免把 token 等参数写入日志。
+- 日志会自动脱敏 `token / password / secret / authorization / cookie / apiKey` 等字段。
+- 关键写操作会输出 `event=audit` 审计日志：注销、录入赛果、文件上传。
+
+---
+
+## 8. 常见问题
 
 ### Q1：`prisma migrate deploy` 报 P3005
 
