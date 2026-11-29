@@ -1,12 +1,14 @@
 /**
  * useMatchDetail — 比赛详情操作（查看、编辑、删除、赛果、恢复）
  */
+import type { UpdateMatchRequest } from '#shared/schemas/match'
+
 export function useMatchDetail() {
   const api = useApi()
 
   return {
     get: (id: string) => api.matches.get(id),
-    update: (id: string, data: any) => api.matches.update(id, data),
+    update: (id: string, data: UpdateMatchRequest) => api.matches.update(id, data),
     delete: (id: string, currentVersion?: number) =>
       api.matches.delete(id, currentVersion ? { currentVersion } : undefined),
     restore: (id: string, currentVersion: number) => api.matches.restore(id, currentVersion),

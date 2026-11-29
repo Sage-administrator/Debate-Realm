@@ -21,7 +21,7 @@ export type StageEditorHost = 'tournament' | 'standalone'
 
 export interface StageEditorOptions {
   hostType: StageEditorHost
-  hostNameRef: Ref<any>
+  hostNameRef: Ref<{ name?: string } | null>
 }
 
 /** 与页面内 Stage 接口结构一致（仅作组合式内部类型约束，页面保留各自定义亦可） */
@@ -86,7 +86,7 @@ export function useStageEditor(opts: StageEditorOptions) {
   const dualTypes = [{ name: '对辩' }, { name: '自由辩论' }]
 
   /** 获取环节对应的角色信息（用于卡片头标题显示） */
-  function getStageSpeaker(stage: any): string {
+  function getStageSpeaker(stage: Stage): string {
     const t = stage.type
     const speaker = stage.speaker
     const questioner = stage.questioner
@@ -110,11 +110,7 @@ export function useStageEditor(opts: StageEditorOptions) {
       return (first || '正方·一辩').replace(/[·\/\s\-]/g, '')
     }
     if (t === 'no_timer') {
-      const speakers: string[] = Array.isArray(stage.speakers)
-        ? stage.speakers
-        : typeof stage.speakers === 'string' && stage.speakers
-          ? JSON.parse(stage.speakers)
-          : []
+      const speakers: string[] = Array.isArray(stage.speakers) ? stage.speakers : []
       return speakers.length ? speakers.join('、') : ''
     }
     return ''
@@ -125,19 +121,31 @@ export function useStageEditor(opts: StageEditorOptions) {
   // 配置变化时防抖保存的定时器句柄
   let saveTimeout: ReturnType<typeof setTimeout> | null = null
 
+  function stageErrorMessage(error: unknown, fallback: string): string {
+    const candidate =
+      typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {}
+    const data =
+      typeof candidate.data === 'object' && candidate.data !== null
+        ? (candidate.data as Record<string, unknown>)
+        : {}
+    return typeof data.statusMessage === 'string' && data.statusMessage
+      ? data.statusMessage
+      : fallback
+  }
+
   async function loadPageConfig() {
     loading.value = true
     try {
       if (opts.hostNameRef.value) {
-        config.value.name = opts.hostNameRef.value.name
-        config.value.title = opts.hostNameRef.value.name
+        config.value.name = opts.hostNameRef.value.name || ''
+        config.value.title = opts.hostNameRef.value.name || ''
       }
       await loadConfig(hostId.value, opts.hostType)
       if ((config.value.stages as Stage[]).length === 0) {
         config.value.stages = getDefaultStages()
       }
-    } catch (e: any) {
-      toast.add({ title: e?.data?.statusMessage || '加载失败', color: 'error' })
+    } catch (e) {
+      toast.add({ title: stageErrorMessage(e, '加载失败'), color: 'error' })
     } finally {
       initialLoadDone = true
       loading.value = false
@@ -171,8 +179,8 @@ export function useStageEditor(opts: StageEditorOptions) {
     saving.value = true
     try {
       await saveConfig(hostId.value, opts.hostType)
-    } catch (e: any) {
-      toast.add({ title: e?.data?.statusMessage || '保存失败', color: 'error' })
+    } catch (e) {
+      toast.add({ title: stageErrorMessage(e, '保存失败'), color: 'error' })
     } finally {
       saving.value = false
     }

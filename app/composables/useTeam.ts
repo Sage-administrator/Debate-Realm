@@ -18,8 +18,11 @@ export function useTeam() {
     createMember: (teamId: string, data: { username: string; password: string }) =>
       api.teams.members.create(teamId, data),
     deleteMember: (teamId: string, userId: string) => api.teams.members.delete(teamId, userId),
-    updateMember: (teamId: string, userId: string, data: any) =>
-      api.teams.members.update(teamId, userId, data),
+    updateMember: (
+      teamId: string,
+      userId: string,
+      data: Parameters<typeof api.teams.members.update>[2],
+    ) => api.teams.members.update(teamId, userId, data),
     resetMemberPassword: (teamId: string, userId: string, newPassword: string) =>
       api.teams.members.resetPassword(teamId, userId, { newPassword }),
     cleanupMembers: (teamId: string) => api.teams.members.cleanup(teamId),
@@ -28,7 +31,7 @@ export function useTeam() {
     getIndividualUsers: () => api.admin.individualUsers(),
     getAdminTeams: () => api.admin.teams(),
     getUsers: (params?: { page: number; pageSize: number }) => api.admin.users(params),
-    createUser: (data: any) => api.admin.createUser(data),
+    createUser: (data: Parameters<typeof api.admin.createUser>[0]) => api.admin.createUser(data),
     deleteUser: (id: string) => api.admin.deleteUser(id),
     resetUserPassword: (id: string, newPassword: string) =>
       api.admin.resetUserPassword(id, newPassword),

@@ -28,10 +28,10 @@ export function useTopicVote() {
     getVoteStats: (tournamentId: string, voteId: string) =>
       api.tournaments.votes.stats(tournamentId, voteId),
 
-    createTopicVote: (tournamentId: string, data: any) =>
+    createTopicVote: (tournamentId: string, data: Record<string, unknown>) =>
       api.tournaments.votes.create(tournamentId, data),
 
-    updateTopicVote: (tournamentId: string, voteId: string, data: any) =>
+    updateTopicVote: (tournamentId: string, voteId: string, data: Record<string, unknown>) =>
       api.tournaments.votes.update(tournamentId, voteId, data),
 
     deleteTopicVote: (tournamentId: string, voteId: string) =>
