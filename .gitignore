@@ -7,6 +7,9 @@
 .cache
 dist
 coverage
+test-results
+playwright-report
+blob-report
 
 # ============ Prisma 生成客户端 ============
 # 由 `prisma generate` 产出（约 5.8 万行），已在 package.json 的 postinstall 中自动生成。
