@@ -137,13 +137,28 @@ const cascaderCategories = [
 ]
 
 // ── 加载/保存 ──
+interface TimerTemplateResponse {
+  phases?: string
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  const e = error as { data?: { statusMessage?: string } } | null
+  return e?.data?.statusMessage || fallback
+}
+
 async function loadTemplate() {
   loading.value = true
   try {
-    const res = await $fetch<any>(`/api/tournaments/${props.tournamentId}/timer-template`, {
-      headers: { Authorization: `Bearer ${store.token}` },
-    })
-    if (res.phases) phases.value = JSON.parse(res.phases)
+    const res = await $fetch<TimerTemplateResponse>(
+      `/api/tournaments/${props.tournamentId}/timer-template`,
+      {
+        headers: { Authorization: `Bearer ${store.token}` },
+      },
+    )
+    if (res.phases) {
+      const parsed: unknown = JSON.parse(res.phases)
+      if (Array.isArray(parsed)) phases.value = parsed as TimerPhase[]
+    }
   } catch {
     phases.value = []
   } finally {
@@ -161,8 +176,8 @@ async function saveTemplate() {
     })
     toast.add({ title: '环节配置已保存', color: 'success' })
     emit('saved')
-  } catch (e: any) {
-    toast.add({ title: e?.data?.statusMessage || '保存失败', color: 'error' })
+  } catch (e) {
+    toast.add({ title: errorMessage(e, '保存失败'), color: 'error' })
   } finally {
     saving.value = false
   }

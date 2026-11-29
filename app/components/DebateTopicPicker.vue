@@ -1,22 +1,44 @@
 <script setup lang="ts">
 // 辩题库选择器：在辩题投票编辑器中拉取辩题到候选列表
 // 展示赛事辩题库条目（正方/反方），点击"加入"将结构化辩题 emit 给父组件
+interface PickerTopic {
+  id: string
+  affirmative?: string | null
+  negative?: string | null
+  sourceTopicId?: string | null
+  category?: string | null
+  note?: string | null
+  text?: string | null
+}
+
+interface PickerCandidate {
+  sourceTopicId?: string | null
+  affirmative?: string | null
+  negative?: string | null
+  text?: string | null
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  const e = error as { data?: { statusMessage?: string } } | null
+  return e?.data?.statusMessage || fallback
+}
+
 const props = defineProps<{
   open: boolean
   tournamentId: string
   /** 当前问卷候选列表，用于标记已在候选中的辩题 */
-  candidates?: any[]
+  candidates?: PickerCandidate[]
 }>()
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
-  (e: 'select', topic: any): void
+  (e: 'select', topic: PickerTopic): void
 }>()
 
 const toast = useToast()
 const { listTopics } = useDebateTopic()
 
-const topics = ref<any[]>([])
+const topics = ref<PickerTopic[]>([])
 const loading = ref(false)
 const search = ref('')
 const category = ref('all')
@@ -31,7 +53,7 @@ const categories = computed(() => {
 })
 
 // 已加入候选的判定：来源ID 相同或 正/反 立场文本相同
-function keyOf(t: any): string {
+function keyOf(t: PickerCandidate): string {
   const aff = (t?.affirmative || '').toString().trim().toLowerCase()
   const neg = (t?.negative || '').toString().trim().toLowerCase()
   return `${aff}|||${neg}`
@@ -44,7 +66,7 @@ const addedKeys = computed(() => {
   }
   return set
 })
-function isAdded(t: any): boolean {
+function isAdded(t: PickerTopic): boolean {
   if (t?.id && addedKeys.value.has('src:' + t.id)) return true
   return addedKeys.value.has(keyOf(t))
 }
@@ -56,9 +78,9 @@ async function load() {
       search: search.value.trim() || undefined,
       category: category.value !== 'all' ? category.value : undefined,
     })
-    topics.value = res.topics || []
-  } catch (e: any) {
-    toast.add({ title: e?.data?.statusMessage || '加载辩题库失败', color: 'error' })
+    topics.value = (res.topics || []) as PickerTopic[]
+  } catch (e) {
+    toast.add({ title: errorMessage(e, '加载辩题库失败'), color: 'error' })
   } finally {
     loading.value = false
   }
@@ -75,7 +97,7 @@ watch([search, category], () => {
   if (props.open) load()
 })
 
-function handleSelect(t: any) {
+function handleSelect(t: PickerTopic) {
   if (isAdded(t)) {
     toast.add({ title: '该辩题已在候选列表中', color: 'warning' })
     return

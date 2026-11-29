@@ -113,8 +113,9 @@ async function handleTerminateOthers() {
     })
     closeModal()
     otherSessions.value = []
-  } catch (e: any) {
-    const msg = e?.data?.statusMessage || '操作失败，请稍后重试'
+  } catch (e) {
+    const err = e as { data?: { statusMessage?: string } } | null
+    const msg = err?.data?.statusMessage || '操作失败，请稍后重试'
     toast.add({
       title: '操作失败',
       description: msg,

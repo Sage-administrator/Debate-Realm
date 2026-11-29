@@ -16,6 +16,10 @@ test('authenticated pages', async ({ page }) => {
   await page.waitForLoadState('networkidle')
   await expect(page).toHaveScreenshot('tournaments.png', { fullPage: true })
 
+  await page.goto('/tournaments/create')
+  await page.waitForLoadState('networkidle')
+  await expect(page).toHaveScreenshot('tournament-create.png', { fullPage: true })
+
   await page.goto('/timer/projects')
   await page.waitForLoadState('networkidle')
   await expect(page).toHaveScreenshot('timer-projects.png', { fullPage: true })

@@ -163,7 +163,11 @@ async function onPptFileChange(e: Event) {
   try {
     const headers: Record<string, string> = {}
     if (authStore.token) headers.Authorization = `Bearer ${authStore.token}`
-    const res: any = await $fetch('/api/upload', { method: 'POST', body: fd, headers })
+    const res = await $fetch<{
+      success?: boolean
+      message?: string
+      data?: { path?: string }
+    }>('/api/upload', { method: 'POST', body: fd, headers })
     if (res?.success && res?.data?.path) {
       localData.value.pptImage = res.data.path
     } else {
