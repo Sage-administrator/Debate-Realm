@@ -162,7 +162,7 @@ node scripts/smoke-prod.mjs
 脚本会启动构建产物、请求 `/` 与 `/api/tournaments/public.list`，断言 HTTP 200，
 并在退出时清理子进程。
 
-视觉回归（公开页）：
+视觉回归（公开页 + 登录后空列表页）：
 
 ```bash
 npm run test:visual
@@ -174,7 +174,8 @@ npm run test:visual
 npm run test:visual:update
 ```
 
-基线位于 `tests/visual/public-pages.spec.ts-snapshots/`，当前为 Windows/Chromium；跨平台需分别生成。
+视觉回归通过 `scripts/visual-server.mjs` 在 `.data/visual-e2e.db` 重建临时库并 seed 固定管理员，
+不会读写本机 `prisma/dev.db`。基线位于 `tests/visual/*-snapshots/`，当前为 Windows/Chromium；跨平台需分别生成。
 
 离线 artifact 验证（验证产物可打包、解包后独立启动，并覆盖新库迁移 + seed + 登录 + HTTP E2E）：
 
