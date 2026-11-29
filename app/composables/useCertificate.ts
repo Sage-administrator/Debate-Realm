@@ -9,6 +9,8 @@ import { reactive, ref, watch } from 'vue'
 // html-to-image 体积不小且仅在导出证书时使用，改为导出动作内动态 import()，避免随 composable 常驻打包
 import {
   type CertificateConfig,
+  type CertificateStanding,
+  type CertificateBestDebater,
   type FillKind,
   defaultConfig,
   CONFIG_VERSION,
@@ -42,8 +44,8 @@ export function useCertificate(tournamentId: string) {
 
   const config = reactive<CertificateConfig>(load() ?? defaultConfig())
 
-  const standings = ref<any[]>([])
-  const bestDebaters = ref<any[]>([])
+  const standings = ref<CertificateStanding[]>([])
+  const bestDebaters = ref<CertificateBestDebater[]>([])
   const tournamentName = ref('')
   const issuer = ref('')
 
@@ -73,7 +75,7 @@ export function useCertificate(tournamentId: string) {
     if (!config.issuer) config.issuer = organizer
   }
 
-  function setStandings(s: any[], b: any[]) {
+  function setStandings(s: CertificateStanding[], b: CertificateBestDebater[]) {
     standings.value = s || []
     bestDebaters.value = b || []
   }

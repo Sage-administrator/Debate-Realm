@@ -35,7 +35,7 @@ interface BotWsState {
   pendingRequests: Map<
     string,
     {
-      resolve: (data: any) => void
+      resolve: (data: unknown) => void
       reject: (err: Error) => void
     }
   >
@@ -63,14 +63,14 @@ export function useBotWs() {
   }
 
   // 发送 WebSocket 消息并等待响应
-  function sendAndWait(type: string, payload?: Record<string, unknown>): Promise<any> {
+  function sendAndWait<T = unknown>(type: string, payload?: Record<string, unknown>): Promise<T> {
     return new Promise((resolve, reject) => {
       if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
         reject(new Error('WebSocket 未连接'))
         return
       }
       const reqId = nextRequestId()
-      state.pendingRequests.set(reqId, { resolve, reject })
+      state.pendingRequests.set(reqId, { resolve: (data) => resolve(data as T), reject })
       state.ws.send(JSON.stringify({ type, requestId: reqId, ...payload }))
       // 超时保护（30 秒）
       setTimeout(() => {
@@ -105,7 +105,7 @@ export function useBotWs() {
 
     ws.onmessage = (event) => {
       try {
-        const data = JSON.parse(event.data)
+        const data: unknown = JSON.parse(event.data)
         handleMessage(data)
       } catch {
         console.warn('[Bot WS] 无法解析消息:', event.data)
@@ -131,7 +131,9 @@ export function useBotWs() {
   }
 
   // 处理服务端消息
-  function handleMessage(data: any) {
+  function handleMessage(raw: unknown) {
+    const data = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
+    const message = typeof data.message === 'string' ? data.message : ''
     switch (data.type) {
       case 'auth_ok':
         state.authenticated = true
@@ -141,18 +143,16 @@ export function useBotWs() {
 
       case 'auth_error':
         state.authenticated = false
-        state.lastError = data.message || '认证失败'
-        state.shouldReconnect = false // 修复：认证失败时关闭自动重连，避免死循环
+        state.lastError = message || '认证失败'
+        state.shouldReconnect = false // 认证失败时关闭自动重连，避免死循环
         state.ws?.close()
         break
 
       case 'status':
-        state.status = data.data
+        state.status = data.data as BotStatus
         // 关键修复：若本帧是某次 fetchStatus() 请求的回应（带 requestId），
         // 必须 resolve 对应的 pending 请求；否则（服务端主动推送）只更新状态即可。
-        // 修复前这里直接 break，导致 sendAndWait('status') 永远等不到 resolve，
-        // 30 秒超时后 reject('请求超时')，使保存/连接/解绑等操作"假失败"。
-        if (data.requestId) {
+        if (typeof data.requestId === 'string') {
           const pending = state.pendingRequests.get(data.requestId)
           if (pending) {
             state.pendingRequests.delete(data.requestId)
@@ -166,27 +166,27 @@ export function useBotWs() {
       case 'disconnect_result':
       case 'send_result':
       case 'monitor_result':
-        if (data.requestId) {
+        if (typeof data.requestId === 'string') {
           const pending = state.pendingRequests.get(data.requestId)
           if (pending) {
             state.pendingRequests.delete(data.requestId)
             if (data.success) {
               pending.resolve(data)
             } else {
-              pending.reject(new Error(data.message || '操作失败'))
+              pending.reject(new Error(message || '操作失败'))
             }
           }
         }
         break
 
       case 'error':
-        state.lastError = data.message || '未知错误'
+        state.lastError = message || '未知错误'
         // 如果有 requestId，也 reject 对应的请求
-        if (data.requestId) {
+        if (typeof data.requestId === 'string') {
           const pending = state.pendingRequests.get(data.requestId)
           if (pending) {
             state.pendingRequests.delete(data.requestId)
-            pending.reject(new Error(data.message || '操作失败'))
+            pending.reject(new Error(message || '操作失败'))
           }
         }
         break
@@ -210,18 +210,18 @@ export function useBotWs() {
 
   /** 获取 Bot 状态（通过 WebSocket 请求） */
   async function fetchStatus(): Promise<BotStatus> {
-    const result = await sendAndWait('status')
+    const result = await sendAndWait<{ data: BotStatus }>('status')
     return result.data
   }
 
   /** 连接 Bot */
   async function connectBot(): Promise<{ success: boolean; message: string }> {
-    return sendAndWait('connect')
+    return sendAndWait<{ success: boolean; message: string }>('connect')
   }
 
   /** 断开 Bot */
   async function disconnectBot(): Promise<{ success: boolean; message: string }> {
-    return sendAndWait('disconnect')
+    return sendAndWait<{ success: boolean; message: string }>('disconnect')
   }
 
   /** 发送测试消息 */
@@ -229,13 +229,13 @@ export function useBotWs() {
     targetId: string
     content: string
     messageType?: 'channel' | 'group' | 'private'
-  }): Promise<{ success: boolean; message: string; result?: any }> {
-    return sendAndWait('send', params)
+  }): Promise<{ success: boolean; message: string; result?: unknown }> {
+    return sendAndWait<{ success: boolean; message: string; result?: unknown }>('send', params)
   }
 
   /** 获取资源监控 */
-  async function fetchMonitor(type?: string): Promise<any> {
-    return sendAndWait('monitor', { monitorType: type })
+  async function fetchMonitor<T = unknown>(type?: string): Promise<T> {
+    return sendAndWait<T>('monitor', { monitorType: type })
   }
 
   return {

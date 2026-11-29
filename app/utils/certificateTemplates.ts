@@ -332,13 +332,29 @@ export function applyTemplate(config: CertificateConfig, key: string) {
 // 从赛事数据自动填充获得者
 export type FillKind = 'champion' | 'runnerup' | 'third' | 'best-debater' | 'participant'
 
-export function fillOptionsFromData(standings: any[], bestDebaters: any[]) {
+export interface CertificateStanding {
+  name: string
+  [key: string]: unknown
+}
+
+export interface CertificateBestDebater {
+  name: string
+  [key: string]: unknown
+}
+
+export function fillOptionsFromData(
+  standings: CertificateStanding[],
+  bestDebaters: CertificateBestDebater[],
+) {
   const opts: { label: string; value: FillKind; disabled?: boolean }[] = []
-  if (standings[0]) opts.push({ label: `冠军：${standings[0].name}`, value: 'champion' })
-  if (standings[1]) opts.push({ label: `亚军：${standings[1].name}`, value: 'runnerup' })
-  if (standings[2]) opts.push({ label: `季军：${standings[2].name}`, value: 'third' })
-  if (bestDebaters[0])
-    opts.push({ label: `最佳辩手：${bestDebaters[0].name}`, value: 'best-debater' })
-  if (standings.length) opts.push({ label: `参赛队伍：${standings[0].name}`, value: 'participant' })
+  const champion = standings[0]
+  const runnerup = standings[1]
+  const third = standings[2]
+  const bestDebater = bestDebaters[0]
+  if (champion) opts.push({ label: `冠军：${champion.name}`, value: 'champion' })
+  if (runnerup) opts.push({ label: `亚军：${runnerup.name}`, value: 'runnerup' })
+  if (third) opts.push({ label: `季军：${third.name}`, value: 'third' })
+  if (bestDebater) opts.push({ label: `最佳辩手：${bestDebater.name}`, value: 'best-debater' })
+  if (champion) opts.push({ label: `参赛队伍：${champion.name}`, value: 'participant' })
   return opts
 }

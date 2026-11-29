@@ -88,7 +88,7 @@ export function expandReverseSpeaker(
 
 // 解析"发言方"字段为角色 label 列表（供 getStageSpeakerPlan 使用）
 // mode 不影响实际发言方（只影响前端展示），故始终按选中值解析
-export function parseSpeakerRoles(raw: any, _mode?: number | null): string[] {
+export function parseSpeakerRoles(raw: unknown, _mode?: number | null): string[] {
   const items: string[] = []
   if (Array.isArray(raw)) items.push(...raw.map(String))
   else if (typeof raw === 'string' && raw) {
@@ -108,6 +108,29 @@ export type SpeakerPlan =
   | { mode: 'both' } // 双方辩手均可发言（正方 + 反方）
   | { mode: 'default' } // 默认：正方 + 反方 + 评委可发言，观众不可
 
+export interface StageSpeakerSource {
+  type?: string | null
+  positiveSpeakers?: string[] | null
+  negativeSpeakers?: string[] | null
+  speakers?: string[] | string | null
+  speaker?: unknown
+  speakerMode?: number | null
+  questioner?: unknown
+  questionerMode?: number | null
+  responders?: string[] | string | null
+  responder?: string | null
+  respondersMode?: number | null
+}
+
+function toStringList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String)
+  if (typeof value === 'string' && value) {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed) ? parsed.map(String) : []
+  }
+  return []
+}
+
 /**
  * 根据环节推导"发言方案"（targetRoles 的来源）：
  *  - 双边对辩 / 自由辩论          → 以环节选定的参与辩手为准（正方+反方各自选定的辩手）；未指定则双方辩手均可发言(both)
@@ -116,7 +139,7 @@ export type SpeakerPlan =
  *  - 单方发言                     → 发言方（stage.speaker 归一化后的 label）
  *  - 单方发问                     → 发问人 + 接受人（二者都需发言，归一化后的 label）
  */
-export function getStageSpeakerPlan(stage: any): SpeakerPlan {
+export function getStageSpeakerPlan(stage: StageSpeakerSource | null | undefined): SpeakerPlan {
   if (!stage) return { mode: 'default' }
 
   const t = stage.type
@@ -131,22 +154,14 @@ export function getStageSpeakerPlan(stage: any): SpeakerPlan {
   }
 
   if (isNoTimer(t)) {
-    const speakers: string[] = Array.isArray(stage.speakers)
-      ? stage.speakers
-      : typeof stage.speakers === 'string' && stage.speakers
-        ? JSON.parse(stage.speakers)
-        : []
+    const speakers = toStringList(stage.speakers)
     if (speakers.length) return { mode: 'roles', roles: speakers }
     return { mode: 'default' }
   }
 
   if (isPpt(t)) {
     // PPT/图片展示环节：以多选 speakers 联动发言权限（与无计时器环节一致）；兼容旧数据曾用单 speaker 字段
-    const speakers: string[] = Array.isArray(stage.speakers)
-      ? stage.speakers
-      : typeof stage.speakers === 'string' && stage.speakers
-        ? JSON.parse(stage.speakers)
-        : []
+    const speakers = toStringList(stage.speakers)
     if (speakers.length) return { mode: 'roles', roles: speakers.map(normRoleName) }
     const spRoles = parseSpeakerRoles(stage.speaker, stage.speakerMode)
     return spRoles.length ? { mode: 'roles', roles: spRoles } : { mode: 'default' }
@@ -159,10 +174,8 @@ export function getStageSpeakerPlan(stage: any): SpeakerPlan {
   if (isQuestion(t)) {
     const qRoles = parseSpeakerRoles(stage.questioner, stage.questionerMode)
     // 接受人：优先用 responders（数组），fallback 到 responder（单值），传入 respondersMode
-    const rRaw =
-      Array.isArray(stage.responders) && stage.responders.length
-        ? stage.responders.join('、')
-        : stage.responder || ''
+    const responderList = toStringList(stage.responders)
+    const rRaw = responderList.length ? responderList.join('、') : stage.responder || ''
     const rRoles = parseSpeakerRoles(rRaw, stage.respondersMode)
     const roles = [...qRoles, ...rRoles]
     return roles.length ? { mode: 'roles', roles } : { mode: 'default' }

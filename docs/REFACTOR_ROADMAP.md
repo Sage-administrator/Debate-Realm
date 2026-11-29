@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                       |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                        |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                           |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                       |
-| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                       |
-| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个超大页面均已拆分，并完成操作入口/删除提示修复与 composable 测试；typecheck/test(543)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod 通过 |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                                                               |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                                                                |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                                                        |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                                                                   |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                                                               |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                                                               |
+| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个页面拆分、收尾修复、composable 测试与 `any` 清理（app/utils + app/stores 清零，app/composables 35 → 7）；typecheck/test(552)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod 通过 |
 
-**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面均已拆分，并补充赛程操作入口、删除失败提示修复与页面 composable 测试；后续 Phase 5 候选为 `any` 清理、E2E/视觉回归与可观测性。**
+**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面均已拆分，收尾修复与 composable 测试完成；已开始按目录清理 `any`（`app/utils` / `app/stores` 清零，`app/composables` 剩余 `useTimerConfig` 待与页面配置类型一起处理）。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -729,6 +729,17 @@ node scripts/smoke-prod.mjs
 - `getScheduleFormatDisplay` 恢复为页面头部实际使用的工具函数，并补 2 个单测。
 - 门禁：tests 543 通过（在 531 基础上 +12）；lint 0 error / 973 warning；coverage 72.34% statements；typecheck / format / build / validate:templates / prisma validate / smoke:prod 通过。
 
+### 13.9 Phase 5 `any` 清理第一批（2026-11-29）
+
+- 范围：`app/utils`、`app/stores`、`app/composables`（不涉及组件与页面视觉）。
+- 结果：
+  - `app/utils`：3 → 0（证书数据、发言方解析改用明确接口）。
+  - `app/stores`：4 → 0（音频缓存、环节类型、缓存 store 引用）。
+  - `app/composables`：35 → 7（Bot WS 消息、报名/团队/赛事/独立赛事/投票接口参数改用具名类型）。
+  - `useTimerConfig` 因与多个页面/`TimerPreviewCard` 的 `FullConfig` 结构强耦合，暂保留 7 处 `any`，留待“计时配置类型统一”单独处理。
+- 新增 `tests/app/utils/speakerSide.test.ts`（9 个用例），覆盖发言方解析、双边/无计时/PPT/单方发言/质询发言方案与展示文本。
+- 门禁：tests 552 通过（在 543 基础上 +9）；lint 0 error / 936 warning（低于上一批 973）；coverage 74.71% statements；typecheck / format / build / validate:templates / prisma validate / smoke:prod 通过。
+
 ---
 
 ## 14. Decision Log
@@ -771,6 +782,7 @@ node scripts/smoke-prod.mjs
 | 2026-11-29 | Phase 5：`schedule.vue` 2663 → 280 行；纯逻辑入 `app/utils/schedulePage.ts`，状态/操作入 `useSchedulePage`，模板拆为 9 个组件                                                                   | 先补 50 个特征测试再拆分；同时移除未使用的 `loading`/`getFormatDisplay`，标签/分组/CSV 逻辑可独立测试                        | 页面行为/API 载荷不变；coverage 70.35% → 72.23%；lint warning 1007 → 973；`schedulePage.ts` 99.28% statements              |
 | 2026-11-29 | Phase 5 收尾：恢复赛程页“自动生成/抽签/导出/佳辩设置”可见入口；删除比赛失败不再提示成功；修复 `useBotPage` immediate 监听 TDZ                                                                   | 拆分后发现原页面缺少操作按钮；删除失败假报成功会误导用户；Bot 监听早于 ref 声明存在运行时异常风险                            | 赛程操作可达；错误提示与真实结果一致；Bot 已有状态时不再抛初始化异常                                                       |
 | 2026-11-29 | Phase 5：新增 `tests/app/composables/pages.test.ts`（10 个用例），覆盖 result/bot/topic-votes/schedule 的 composable 关键行为                                                                   | 拆分后的 composable 缺少直接测试；此前只能靠组件/纯逻辑测试间接覆盖                                                          | tests 531 → 543；coverage 72.23% → 72.34%；composable 的筛选/保存/生成/删除行为有回归保障                                  |
+| 2026-11-29 | Phase 5：`app/utils` / `app/stores` 的显式 `any` 清零；`app/composables` 35 → 7；接口参数改用具名 Schema 类型或 `Parameters<typeof api...>`                                                     | 按目录逐步收紧类型，优先清理低风险工具层与接口包装层；避免一次性大范围改型                                                   | lint warning 973 → 936；coverage 72.34% → 74.71%；新增 9 个发言方案测试；`useTimerConfig` 7 处 `any` 留待配置类型统一      |
 
 ---
 

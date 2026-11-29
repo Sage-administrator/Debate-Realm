@@ -16,7 +16,7 @@ import { defineStore } from 'pinia'
 
 /** 单计时器环节的状态 */
 interface SingleTimerState {
-  type: 'speech' | 'question' | 'summary' | 'special'
+  type: string
   timeRemaining: number
   isRunning: boolean
   isPaused: boolean
@@ -128,15 +128,14 @@ interface DebateState {
 // ============ 辅助函数 ============
 
 // 音频对象缓存：避免每次播放都 new Audio()，减少 GC 压力
-const audioCache: Record<string, HTMLAudioElement> = {}
+const audioCache: Record<string, HTMLAudioElement | null> = {}
 
 /** 获取（或创建）缓存的 Audio 对象，复用已加载的音频资源 */
-function getCachedAudio(file: string): HTMLAudioElement {
-  if (!audioCache[file]) {
-    audioCache[file] = typeof Audio !== 'undefined' ? new Audio(file) : (null as any)
+function getCachedAudio(file: string): HTMLAudioElement | null {
+  if (!(file in audioCache)) {
+    audioCache[file] = typeof Audio !== 'undefined' ? new Audio(file) : null
   }
-  // ponytail: 上面 if 已保证缓存中存在，非空断言
-  return audioCache[file]!
+  return audioCache[file] ?? null
 }
 
 /** 基于给定的项目环节生成初始运行状态 */
@@ -155,7 +154,7 @@ function generateInitialStatesFrom(stages: DebateStage[]): Record<number, StageS
       }
     } else {
       states[stage.id] = {
-        type: stage.type as any,
+        type: stage.type,
         timeRemaining: stage.duration,
         isRunning: false,
         isPaused: false,
@@ -173,7 +172,7 @@ function generateInitialStatesFrom(stages: DebateStage[]): Record<number, StageS
 //   2. 只在整秒变化时才更新响应式状态（减少 Vue 重渲染次数）
 let loopHandle: ReturnType<typeof setInterval> | null = null
 // 缓存 store 引用（首次调用时初始化，后续直接复用）
-let cachedStore: any = null
+let cachedStore: ReturnType<typeof useDebateStore> | null = null
 // 提示音穿越检测用的「上一帧剩余秒」快照（按侧记录）
 let prevSingle: number | null = null
 let prevPos: number | null = null
@@ -191,9 +190,9 @@ function remainingFrom(endAt: number): number {
 /** 提示音穿越检测：当剩余秒从上方向下穿过 30/5/0 时触发对应音效 */
 function fireCues(prev: number | null, remaining: number) {
   if (prev === null) return
-  if (prev > 30 && remaining <= 30) cachedStore.playTimerSound(30)
-  if (prev > 5 && remaining <= 5) cachedStore.playTimerSound(5)
-  if (prev > 0 && remaining <= 0) cachedStore.playTimerSound(0)
+  if (prev > 30 && remaining <= 30) cachedStore?.playTimerSound(30)
+  if (prev > 5 && remaining <= 5) cachedStore?.playTimerSound(5)
+  if (prev > 0 && remaining <= 0) cachedStore?.playTimerSound(0)
 }
 
 /** 心跳主循环（模块级，运行时由 store 动作启动） */
@@ -405,7 +404,7 @@ export const useDebateStore = defineStore('debate', {
             }
           } else {
             this.stageStates[s.id] = {
-              type: s.type as any,
+              type: s.type,
               timeRemaining: s.duration,
               isRunning: false,
               isPaused: false,

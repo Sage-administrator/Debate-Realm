@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAuthStore } from '~/stores/auth'
+import type { UpdateTournamentRequest } from '#shared/schemas/tournament'
 definePageMeta({ layout: 'tournament' })
 
 // 比赛信息页面
@@ -77,8 +78,8 @@ async function handleUpdateInfo() {
     await updateTournament(tournamentId.value, {
       name: infoForm.name.trim(),
       description: infoForm.description.trim(),
-      format: infoForm.format || undefined,
-      status: infoForm.status,
+      format: (infoForm.format || undefined) as UpdateTournamentRequest['format'],
+      status: infoForm.status as UpdateTournamentRequest['status'],
       venue: infoForm.venue.trim() || undefined,
     })
     toast.add({ title: '赛事信息已更新', color: 'success' })
