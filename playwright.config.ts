@@ -36,7 +36,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run start',
+    command: 'node scripts/visual-server.mjs',
     url: 'http://127.0.0.1:3300',
     timeout: 180_000,
     reuseExistingServer: false,
