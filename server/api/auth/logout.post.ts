@@ -7,6 +7,7 @@
 import { setCookie, type H3Event } from 'h3'
 import { prisma } from '../../lib/prisma'
 import { TOKEN_COOKIE, USER_COOKIE, getUserFromEventWithSession } from '../../utils/auth'
+import { logAudit, logger } from '../../utils/logger'
 
 function clearAuthCookies(event: H3Event, isProduction: boolean) {
   const options = {
@@ -39,10 +40,13 @@ export default defineEventHandler(async (event) => {
         data: { isActive: false, loggedOutAt: now },
       }),
     ])
+    logAudit('auth.logout', { userId: payload.userId, sessionId: payload.sessionId })
   } catch (error) {
     const statusCode = (error as { statusCode?: number }).statusCode
     if (statusCode !== 401) {
-      console.error('Logout error:', error)
+      logger.error('auth.logout_failed', {
+        error: error instanceof Error ? error.message : String(error),
+      })
       throw createError({ statusCode: 500, message: '注销失败' })
     }
     // 令牌已失效：继续清理 Cookie，保证幂等
