@@ -297,12 +297,131 @@ async function main() {
       ok: loginOk,
     })
 
+    // ── HTTP E2E：团队 → 赛事 → 赛程 → 录分 → 积分榜 ──
+    if (loginOk && typeof loginBody?.token === 'string') {
+      const authHeaders = {
+        authorization: `Bearer ${loginBody.token}`,
+        'content-type': 'application/json',
+      }
+      const team = await request('/api/teams', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          name: 'E2E 测试团队',
+          mode: 'team',
+          adminUsername: 'e2e-team-admin',
+          adminPassword: 'e2e-team-password',
+        }),
+      })
+      const teamBody = await team.body.json().catch(() => null)
+      checks.push({
+        label: 'E2E 创建团队',
+        path: '/api/teams',
+        status: team.status,
+        ok: team.status === 201 && Boolean(teamBody?.id),
+      })
+
+      if (teamBody?.id) {
+        const tournament = await request(`/api/teams/${teamBody.id}/tournaments`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            name: 'E2E 测试赛事',
+            format: 'single_elimination',
+            teams: ['E2E 甲队', 'E2E 乙队'],
+          }),
+        })
+        const tournamentBody = await tournament.body.json().catch(() => null)
+        checks.push({
+          label: 'E2E 创建赛事',
+          path: `/api/teams/${teamBody.id}/tournaments`,
+          status: tournament.status,
+          ok:
+            (tournament.status === 200 || tournament.status === 201) && Boolean(tournamentBody?.id),
+        })
+
+        if (tournamentBody?.id) {
+          const generate = await request(`/api/tournaments/${tournamentBody.id}/matches/generate`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              format: 'single_elimination',
+              teams: [
+                { name: 'E2E 甲队', seed: 1 },
+                { name: 'E2E 乙队', seed: 2 },
+              ],
+              seedMethod: 'rating',
+              clearExisting: true,
+            }),
+          })
+          const generateBody = await generate.body.json().catch(() => null)
+          checks.push({
+            label: 'E2E 生成赛程',
+            path: `/api/tournaments/${tournamentBody.id}/matches/generate`,
+            status: generate.status,
+            ok: generate.status === 200 && Number(generateBody?.data?.totalMatches) > 0,
+          })
+
+          const matches = await request(`/api/tournaments/${tournamentBody.id}/matches`, {
+            headers: authHeaders,
+          })
+          const matchesBody = await matches.body.json().catch(() => null)
+          const firstMatch = Array.isArray(matchesBody)
+            ? matchesBody.find((match) => match?.status !== 'finished')
+            : null
+          checks.push({
+            label: 'E2E 读取赛程',
+            path: `/api/tournaments/${tournamentBody.id}/matches`,
+            status: matches.status,
+            ok: matches.status === 200 && Boolean(firstMatch?.id),
+          })
+
+          if (firstMatch?.id) {
+            const result = await request(`/api/matches/${firstMatch.id}/result`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                winner: 'A',
+                scoreA: 3,
+                scoreB: 1,
+                bestDebaterA: 'E2E 辩手',
+              }),
+            })
+            checks.push({
+              label: 'E2E 录入赛果',
+              path: `/api/matches/${firstMatch.id}/result`,
+              status: result.status,
+              ok: result.status === 200,
+            })
+          }
+
+          const standings = await request(`/api/tournaments/${tournamentBody.id}/standings`, {
+            headers: authHeaders,
+          })
+          const standingsBody = await standings.body.json().catch(() => null)
+          checks.push({
+            label: 'E2E 查询积分榜',
+            path: `/api/tournaments/${tournamentBody.id}/standings`,
+            status: standings.status,
+            ok:
+              standings.status === 200 &&
+              Array.isArray(standingsBody?.data?.standings) &&
+              standingsBody.data.standings.length >= 2,
+          })
+        }
+      }
+    }
+
     let failed = 0
+    const failedLabels = []
     for (const check of checks) {
       log(`${check.ok ? '✓' : '✗'} ${check.label} ${check.path} → HTTP ${check.status}`)
-      if (!check.ok) failed++
+      if (!check.ok) {
+        failed++
+        failedLabels.push(check.label)
+      }
     }
-    if (failed > 0) fail(`${failed}/${checks.length} 项检查未通过`)
+    if (failed > 0) fail(`${failed}/${checks.length} 项检查未通过：${failedLabels.join('、')}`)
     else log('全部通过')
   } finally {
     await cleanup()
