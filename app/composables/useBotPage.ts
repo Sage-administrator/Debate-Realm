@@ -69,36 +69,6 @@ export function useBotPage() {
   const connectedDuration = ref(-1)
   let durationTimer: ReturnType<typeof setInterval> | null = null
 
-  // 同步 WebSocket 状态到本地变量
-  watch(
-    () => botWs.state.status,
-    (newStatus) => {
-      // 当 WebSocket 推送新状态时，更新本地响应式变量，并在已配置时加载关联数据
-      if (!newStatus) return
-      loading.value = false
-      botConfigured.value = newStatus.configured
-      botAppIdMasked.value = newStatus.appId || ''
-      botChannelId.value = newStatus.channelId || ''
-      botIsPrivate.value = newStatus.isPrivate ?? false
-      teamName.value = newStatus.teamName
-      connectionStatus.value = newStatus.connectionStatus
-      botUsername.value = newStatus.botUsername || ''
-      botId.value = newStatus.botId || ''
-      sessionId.value = newStatus.sessionId || ''
-      heartbeatInterval.value = newStatus.heartbeatInterval || 0
-      connectedDuration.value = newStatus.connectedDuration
-      startDurationTimer()
-
-      // 如果已配置，加载频道列表和赛场数据
-      if (newStatus.configured) {
-        loadGuilds()
-        loadPermLogs()
-        loadArenaList()
-      }
-    },
-    { immediate: true },
-  )
-
   // 频道（服务器）列表 —— 测试消息级联选择器第一级
   const guildList = ref<BotGuild[]>([])
   const guildListError = ref('')
@@ -171,6 +141,34 @@ export function useBotPage() {
 
   const actionLabels = BOT_ACTION_LABELS
   const sideLabels = BOT_SIDE_LABELS
+
+  // 同步 WebSocket 状态到本地变量（放在所有状态声明之后，避免 immediate 回调访问未初始化 ref）
+  watch(
+    () => botWs.state.status,
+    (newStatus) => {
+      if (!newStatus) return
+      loading.value = false
+      botConfigured.value = newStatus.configured
+      botAppIdMasked.value = newStatus.appId || ''
+      botChannelId.value = newStatus.channelId || ''
+      botIsPrivate.value = newStatus.isPrivate ?? false
+      teamName.value = newStatus.teamName
+      connectionStatus.value = newStatus.connectionStatus
+      botUsername.value = newStatus.botUsername || ''
+      botId.value = newStatus.botId || ''
+      sessionId.value = newStatus.sessionId || ''
+      heartbeatInterval.value = newStatus.heartbeatInterval || 0
+      connectedDuration.value = newStatus.connectedDuration
+      startDurationTimer()
+
+      if (newStatus.configured) {
+        loadGuilds()
+        loadPermLogs()
+        loadArenaList()
+      }
+    },
+    { immediate: true },
+  )
 
   // 页面挂载时连接 WebSocket（自动获取状态推送）
   onMounted(() => {
