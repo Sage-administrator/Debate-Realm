@@ -257,7 +257,7 @@ const {
                         questioner: stage.questioner || '反方 · 二辩',
                         questionerMode: stage.questionerMode ?? 0,
                         responder: stage.responder || '正方 · 一辩',
-                        responders: stage.responders || null,
+                        responders: stage.responders || undefined,
                         respondersMode: stage.respondersMode ?? 0,
                         firstSpeaker: stage.firstSpeaker || '正方 · 一辩',
                         positiveSpeakers: stage.positiveSpeakers || [],

@@ -9,6 +9,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import TimerPreview from '~/components/TimerPreview.vue'
+import type { SharedTimerConfig } from '~/utils/timerConfig'
 
 // 配置对象类型定义（与 5 个配置页面的 fullConfig 结构一致）
 // 单个环节信息
@@ -68,19 +69,7 @@ interface TeamLogoConfig {
   [key: string]: any
 }
 // 完整计时器配置（聚合以上所有子配置）
-interface FullConfig {
-  title: string // 赛事标题
-  positiveTopic: string // 正方辩题
-  negativeTopic: string // 反方辩题
-  teamPositiveName: string // 正方队名
-  teamNegativeName: string // 反方队名
-  stages: StageInfo[] // 环节列表
-  uiConfig: UIConfig
-  skinConfig?: SkinConfig
-  audioConfig?: AudioConfig
-  teamLogoConfig?: TeamLogoConfig
-  [key: string]: any
-}
+type FullConfig = SharedTimerConfig
 
 // Props
 const props = defineProps<{

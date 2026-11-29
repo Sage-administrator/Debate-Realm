@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                                                                        |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                                                                         |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                                                                 |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                                                                            |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                                                                        |
-| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                                                                        |
-| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个页面拆分、收尾修复、composable 测试、`any` 清理、HTTP E2E、结构化日志/审计、认证与多实例 ADR 完成；typecheck/test(557)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过 |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                                                                                                           |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                                                                                                            |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                                                                                                    |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                                                                                                               |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                                                                                                           |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                                                                                                           |
+| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个页面拆分、收尾修复、composable 测试、`any` 清理（utils/stores/composables 全部清零）、HTTP E2E、日志/审计、ADR、计时配置类型统一完成；typecheck/test(557)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过 |
 
-**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面、收尾修复、composable 测试、`any` 清理、HTTP E2E、结构化日志/审计、认证与多实例 ADR 已完成；剩余视觉回归与 `useTimerConfig` 类型统一。**
+**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面、收尾修复、composable 测试、`any` 清理、HTTP E2E、日志/审计、ADR 与计时配置类型统一已完成；剩余视觉回归。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -783,6 +783,18 @@ node scripts/smoke-prod.mjs
 - `docs/ARCHITECTURE.md` 增加 ADR 索引。
 - 无代码/数据库/接口变更；门禁沿用 557 用例与上一批构建结果。
 
+### 13.13 Phase 5 计时配置类型统一（2026-11-29）
+
+- 新增 `app/utils/timerConfig.ts`：`SharedTimerConfig`、`TimerStageConfig`、`TimerUiConfig`、`TimerSkinConfig`、`TimerAudioConfig`、`TimerTeamLogoConfig`。
+- `useTimerConfig` 的 7 处显式 `any` 清零：
+  - `uiConfig` / `audioConfig` / `teamLogoConfig` / `stages` 改为具名类型；
+  - API 响应与保存参数改用 `Partial<SharedTimerConfig>` / `TimerConfig` 断言，不再使用 `any`。
+- `TimerPreviewCard` 的 `FullConfig` 复用 `SharedTimerConfig`，页面与预览组件共享同一份结构。
+- `useStageEditor` 的 `Stage` 增加索引签名，模板套用处保留一次结构化断言。
+- 兼容调整：计时配置页传给 `StageForm` 的 `responders` 由 `null` 改为 `undefined`（与可选 prop 语义一致）。
+- 结果：`app/utils`、`app/stores`、`app/composables` 的显式 `any` 全部清零。
+- 门禁：tests 557 通过；lint 0 error / 935 warning；coverage 74.98% statements；typecheck / format / build / smoke:prod / smoke:artifact 通过。
+
 ---
 
 ## 14. Decision Log
@@ -829,6 +841,7 @@ node scripts/smoke-prod.mjs
 | 2026-11-29 | Phase 5：扩展 `smoke-artifact` 为 HTTP E2E（登录→建团队→建赛事→生成→录分→积分榜），未引入 Playwright                                                                                            | 无浏览器依赖即可覆盖关键业务链路，适合当前本地/无 CI 的验证方式；视觉回归需单独评估依赖与基线                                | 检查项 3 → 9；`ARTIFACT_SKIP_BUILD=1 npm run smoke:artifact` 9/9 通过；视觉回归延后                                        |
 | 2026-11-29 | Phase 5：新增 `server/utils/logger.ts` 与请求日志中间件；注销/录分/上传接入审计事件；新增 `LOG_LEVEL` / `LOG_REQUESTS`                                                                          | 现有日志为非结构化 console，难以采集且可能泄露 token；请求日志与审计需要统一格式                                             | 日志 JSON 行 + 自动脱敏；测试环境默认关闭请求日志；新增 5 个日志测试；coverage 74.71% → 74.98%                             |
 | 2026-11-29 | Phase 5：新增认证存储与多实例就绪 ADR（Proposed，仅评估）                                                                                                                                       | 这两项属于结构性变更，需先明确风险、迁移顺序与触发条件；当前不满足直接实施条件                                               | 不改代码/数据库；`ARCHITECTURE.md` 增加 ADR 索引；后续按 ADR 单独批准执行                                                  |
+| 2026-11-29 | Phase 5：新增 `app/utils/timerConfig.ts`，`useTimerConfig` 的 7 处 `any` 清零；`TimerPreviewCard.FullConfig` 复用共享类型                                                                       | 计时配置类型此前靠 `Record<string, any>` 推断，页面与预览组件结构靠隐式兼容；统一后可获得真实字段类型与重构保护              | `app/utils`/`app/stores`/`app/composables` 显式 `any` 全部清零；lint 936 → 935；`responders` 由 null 改 undefined          |
 
 ---
 

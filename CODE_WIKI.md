@@ -120,7 +120,7 @@ DebateTimerV3/
 │   ├── middleware/              # 路由守卫（auth.global.ts）
 │   ├── plugins/                 # 客户端插件（auth 初始化、fetch 拦截器）
 │   ├── data/                    # 静态数据（cities / debate-templates）
-│   ├── utils/                   # 前端工具（stageType / speakerSide / certificateTemplates / tournamentResult / botPage / topicVotesPage / schedulePage）
+│   ├── utils/                   # 前端工具（stageType / speakerSide / certificateTemplates / tournamentResult / botPage / topicVotesPage / schedulePage / timerConfig）
 │   └── assets/css/              # 全局样式（main.css，含 CSS 变量主题）
 ├── server/                      # 后端服务（Nitro）
 │   ├── api/                     # REST API 路由（按资源分目录）

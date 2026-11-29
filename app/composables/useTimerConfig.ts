@@ -10,6 +10,15 @@
  * - 任一页面修改 config 后，所有引用同一 useState 的组件立即同步
  * - 各页面保留各自的 1500ms 防抖保存（只影响落盘时间，不影响 UI）
  */
+import type { TimerConfig } from '#shared/schemas/timer'
+import type {
+  SharedTimerConfig,
+  TimerAudioConfig,
+  TimerStageConfig,
+  TimerTeamLogoConfig,
+  TimerUiConfig,
+} from '~/utils/timerConfig'
+
 const DEFAULT_SKIN_CONFIG = {
   backgroundType: 'default',
   solidColor: '#1F2937',
@@ -22,18 +31,18 @@ const DEFAULT_SKIN_CONFIG = {
 export const useTimerConfig = () => {
   const api = useApi()
 
-  const config = useState('shared-timer-config', () => ({
+  const config = useState<SharedTimerConfig>('shared-timer-config', () => ({
     name: '',
     title: '',
     positiveTopic: '',
     negativeTopic: '',
     teamPositiveName: '',
     teamNegativeName: '',
-    uiConfig: {} as Record<string, any>,
+    uiConfig: {} as TimerUiConfig,
     skinConfig: { ...DEFAULT_SKIN_CONFIG },
-    audioConfig: {} as Record<string, any>,
-    teamLogoConfig: {} as Record<string, any>,
-    stages: [] as any[],
+    audioConfig: {} as TimerAudioConfig,
+    teamLogoConfig: {} as TimerTeamLogoConfig,
+    stages: [] as TimerStageConfig[],
   }))
 
   const loadedKey = useState('shared-timer-config-loaded-key', () => '')
@@ -52,7 +61,10 @@ export const useTimerConfig = () => {
           ? await api.tournaments.timer.config(id)
           : await api.standalone.timer.config(id)
 
-      const cfg = (res as any)?.data ?? res
+      const cfg =
+        ((res as { data?: Partial<SharedTimerConfig> })?.data ??
+          (res as Partial<SharedTimerConfig>)) ||
+        {}
 
       if (cfg) {
         config.value = {
@@ -62,11 +74,11 @@ export const useTimerConfig = () => {
           negativeTopic: cfg.negativeTopic || '',
           teamPositiveName: cfg.teamPositiveName || '',
           teamNegativeName: cfg.teamNegativeName || '',
-          uiConfig: cfg.uiConfig || {},
+          uiConfig: cfg.uiConfig || ({} as TimerUiConfig),
           skinConfig: { ...DEFAULT_SKIN_CONFIG, ...(cfg.skinConfig || {}) },
-          audioConfig: cfg.audioConfig || {},
-          teamLogoConfig: cfg.teamLogoConfig || {},
-          stages: cfg.stages || [],
+          audioConfig: cfg.audioConfig || ({} as TimerAudioConfig),
+          teamLogoConfig: cfg.teamLogoConfig || ({} as TimerTeamLogoConfig),
+          stages: (cfg.stages as TimerStageConfig[]) || [],
         }
         loadedKey.value = key
       }
@@ -79,9 +91,9 @@ export const useTimerConfig = () => {
     saving.value = true
     try {
       if (type === 'tournament') {
-        await api.tournaments.timer.saveConfig(id, config.value as any)
+        await api.tournaments.timer.saveConfig(id, config.value as unknown as TimerConfig)
       } else {
-        await api.standalone.timer.saveConfig(id, config.value as any)
+        await api.standalone.timer.saveConfig(id, config.value as unknown as TimerConfig)
       }
     } finally {
       saving.value = false

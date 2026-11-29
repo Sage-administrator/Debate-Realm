@@ -10,6 +10,7 @@
 // ═══════════ 导入 ═══════════
 import { computed, ref, onMounted, watch } from 'vue'
 import TimerPreviewCard from '~/components/TimerPreviewCard.vue'
+import type { TimerUiConfig } from '~/utils/timerConfig'
 
 definePageMeta({ layout: 'tournament' })
 
@@ -103,10 +104,13 @@ onMounted(async () => {
   await loadConfig(tournamentId.value, 'tournament')
   // 首次打开或 uiConfig 为空时，用默认值补齐，确保颜色选择器/预览有正确初始值
   if (!config.value.uiConfig || Object.keys(config.value.uiConfig).length === 0) {
-    config.value.uiConfig = { ...defaultUiConfig }
+    config.value.uiConfig = { ...defaultUiConfig } as unknown as TimerUiConfig
   } else {
     // 以默认值为底，已有配置值覆盖（保持兼容：用户未改的字段用默认值）
-    config.value.uiConfig = { ...defaultUiConfig, ...config.value.uiConfig }
+    config.value.uiConfig = {
+      ...defaultUiConfig,
+      ...config.value.uiConfig,
+    } as unknown as TimerUiConfig
   }
 })
 
