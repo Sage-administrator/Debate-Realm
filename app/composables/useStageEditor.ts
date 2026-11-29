@@ -50,6 +50,7 @@ interface Stage {
   answerDuration?: number
   speakers?: string[]
   pptImage?: string
+  [key: string]: unknown
 }
 
 export function useStageEditor(opts: StageEditorOptions) {
@@ -328,7 +329,7 @@ export function useStageEditor(opts: StageEditorOptions) {
     config.value.stages = tpl.stages.map((s) => ({
       id: genTmpId(),
       ...s,
-    }))
+    })) as unknown as typeof config.value.stages
     showTemplateModal.value = false
     stageChangeCounter.value++
   }
