@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                        |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                         |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                 |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                            |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                        |
-| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过        |
-| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个超大页面均已拆分；typecheck/test(531)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod 通过 |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                       |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                        |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                           |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                       |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                       |
+| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个超大页面均已拆分，并完成操作入口/删除提示修复与 composable 测试；typecheck/test(543)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod 通过 |
 
-**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。`result.vue`、`bot/index.vue`、`topic-votes.vue`、`schedule.vue` 均已拆分；后续 Phase 5 候选为 `any` 清理、E2E/视觉回归与可观测性。**
+**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面均已拆分，并补充赛程操作入口、删除失败提示修复与页面 composable 测试；后续 Phase 5 候选为 `any` 清理、E2E/视觉回归与可观测性。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -715,6 +715,20 @@ node scripts/smoke-prod.mjs
 - 说明：原页面中未被模板使用的 `loading`、`getFormatDisplay` 已移除；抽签 CSV 文件输入的清空改由弹窗组件内部处理。
 - 门禁：tests 531 通过（在 `topic-votes` 的 481 基础上 +50）；lint 0 error / 973 warning（低于上一模块的 1007）；coverage 72.23% statements（`schedulePage.ts` 99.28% statements）；typecheck / format / build / validate:templates / prisma validate / smoke:prod 通过。
 
+### 13.8 Phase 5 收尾修复与 composable 测试（2026-11-29）
+
+- `schedule.vue` 补充可见操作入口：当前赛制、自动生成赛程、抽签管理、导出赛程、佳辩设置；此前这些功能只有弹窗/函数、没有按钮。
+- `handleDeleteMatch` 改为仅在写锁成功时提示“比赛已删除”，失败时保留错误提示，不再假报成功。
+- `useBotPage` 的 WebSocket 状态监听移到所有 ref 声明之后，避免已有状态触发 immediate 回调时访问未初始化 ref（TDZ）。
+- 新增 `tests/app/composables/pages.test.ts`（10 个用例）：
+  - `useTournamentResult`：筛选/分组/状态统计/评分数/设计权限。
+  - `useScoreSurveyDesigner`：默认字段、保存载荷、受众/多次提交设置、保存后切回统计。
+  - `useBotPage`：WebSocket 状态同步、测试消息校验与发送载荷。
+  - `useTopicVotesPage`：筛选参数、候选去重与保存载荷、从辩题库引用。
+  - `useSchedulePage`：队伍/赛制展示、自动生成队伍种子、删除失败不再提示成功。
+- `getScheduleFormatDisplay` 恢复为页面头部实际使用的工具函数，并补 2 个单测。
+- 门禁：tests 543 通过（在 531 基础上 +12）；lint 0 error / 973 warning；coverage 72.34% statements；typecheck / format / build / validate:templates / prisma validate / smoke:prod 通过。
+
 ---
 
 ## 14. Decision Log
@@ -755,6 +769,8 @@ node scripts/smoke-prod.mjs
 | 2026-11-28 | Phase 5：`topic-votes.vue` 1949 → 229 行；纯逻辑入 `app/utils/topicVotesPage.ts`，状态/操作入 `useTopicVotesPage`，模板拆为 10 个组件                                                           | 先补 50 个特征测试再拆分；同时消除页面内 30+ 处 `any`，并把 CSV/去重/汇总逻辑收敛为可测函数                                  | 页面行为/API 载荷不变；组件可独立测试；coverage 67.89% → 70.35%；lint warning 1042 → 1007                                  |
 | 2026-11-29 | Phase 5 第四模块：用户批准继续下一模块，完成 `schedule.vue`；新建 `phase/5-schedule` 分支                                                                                                       | 这是最后一个超大页面；按既定“先测试后拆分”流程执行，不修改赛制算法/Bot/计时核心                                              | 四个超大页面全部拆分完成；未改赛程生成算法与 API 契约                                                                      |
 | 2026-11-29 | Phase 5：`schedule.vue` 2663 → 280 行；纯逻辑入 `app/utils/schedulePage.ts`，状态/操作入 `useSchedulePage`，模板拆为 9 个组件                                                                   | 先补 50 个特征测试再拆分；同时移除未使用的 `loading`/`getFormatDisplay`，标签/分组/CSV 逻辑可独立测试                        | 页面行为/API 载荷不变；coverage 70.35% → 72.23%；lint warning 1007 → 973；`schedulePage.ts` 99.28% statements              |
+| 2026-11-29 | Phase 5 收尾：恢复赛程页“自动生成/抽签/导出/佳辩设置”可见入口；删除比赛失败不再提示成功；修复 `useBotPage` immediate 监听 TDZ                                                                   | 拆分后发现原页面缺少操作按钮；删除失败假报成功会误导用户；Bot 监听早于 ref 声明存在运行时异常风险                            | 赛程操作可达；错误提示与真实结果一致；Bot 已有状态时不再抛初始化异常                                                       |
+| 2026-11-29 | Phase 5：新增 `tests/app/composables/pages.test.ts`（10 个用例），覆盖 result/bot/topic-votes/schedule 的 composable 关键行为                                                                   | 拆分后的 composable 缺少直接测试；此前只能靠组件/纯逻辑测试间接覆盖                                                          | tests 531 → 543；coverage 72.23% → 72.34%；composable 的筛选/保存/生成/删除行为有回归保障                                  |
 
 ---
 

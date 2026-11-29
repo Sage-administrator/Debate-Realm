@@ -155,6 +155,7 @@ export function useTournamentResult() {
     loading,
     searchQuery,
     statusFilter,
+    tournamentDetail,
     scoreTemplate,
     scoreStats,
     activeTab,
