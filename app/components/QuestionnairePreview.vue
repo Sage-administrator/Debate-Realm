@@ -12,13 +12,19 @@
  * - 题目直接由 FormDesigner 的 fields 映射而来
  */
 import { sanitizeHtml } from '~/utils/richtext'
+import {
+  buildScaleValues,
+  parseQuestionnaireOptions,
+  resolveScaleMeta as resolveMeta,
+} from '~/utils/questionnaire'
+import type { FormDesignerSettings, SurveyDesignerField } from '~/utils/tournamentResult'
 
 const props = defineProps<{
-  fields: any[]
+  fields: SurveyDesignerField[]
   title?: string
   description?: string
   /** 整卷设置（FormDesigner.formSettings）：含 align / submitText / thankYouText / showNumber / title / description */
-  settings?: any
+  settings?: FormDesignerSettings
 }>()
 
 const toast = useToast()
@@ -26,7 +32,10 @@ const toast = useToast()
 // ── 整卷设置（优先取 settings，兼容旧 title/description 入参）──
 const qTitle = computed(() => props.settings?.title ?? props.title ?? '问卷标题')
 const qDesc = computed(() => props.settings?.description ?? props.description ?? '')
-const qAlign = computed<'left' | 'center' | 'right'>(props.settings?.align ?? 'center')
+const qAlign = computed<'left' | 'center' | 'right'>(() => {
+  const align = props.settings?.align
+  return align === 'left' || align === 'right' ? align : 'center'
+})
 const qSubmitText = computed(() => props.settings?.submitText || '提交')
 const qThankYou = computed(() => props.settings?.thankYouText || '')
 const qShowNumber = computed(() => props.settings?.showNumber !== false)
@@ -42,17 +51,28 @@ const qAlignClass = computed(
 
 const submitting = ref(false)
 const finished = ref(false)
-const formData = reactive<Record<string, any>>({})
+const formData = reactive<Record<string, string>>({})
+
+interface PreviewQuestion {
+  id: string
+  fieldKey: string
+  title: string
+  questionType: string
+  options: unknown
+  required: boolean
+  description: string
+  meta: Record<string, unknown> | null
+}
 
 // 将设计器字段映射为受访者题目（兼容 QuestionnaireFill 的字段名）
-const questions = computed(() =>
+const questions = computed<PreviewQuestion[]>(() =>
   (props.fields || [])
     .filter((f) => f && f.fieldType)
     .map((f, i) => ({
       id: f.id || `f-${i}`,
       fieldKey: f.fieldKey || `field_${i}`,
       title: f.fieldName || '未命名题目',
-      questionType: f.fieldType,
+      questionType: f.fieldType || 'text',
       options: f.fieldOptions, // JSON 字符串或 null
       required: !!f.required,
       description: sanitizeHtml(f.description || ''),
@@ -75,56 +95,33 @@ const numberedQuestions = computed(() => {
   })
 })
 
-// ── 选项解析 ──
-function parseFieldOptions(raw: string | null | undefined): { label: string; value: string }[] {
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed.map((item: any) =>
-        typeof item === 'string'
-          ? { label: item, value: item }
-          : { label: item.label, value: item.value },
-      )
-    }
-  } catch {
-    return String(raw)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => ({ label: s, value: s }))
-  }
-  return []
+// ── 选项解析（共用工具）──
+function parseFieldOptions(raw: unknown) {
+  return parseQuestionnaireOptions(raw)
 }
 
-// ── 量表 meta ──
-function scaleMeta(q: any) {
-  const m = q.meta && typeof q.meta === 'object' ? q.meta : {}
-  return {
-    min: typeof m.min === 'number' ? m.min : 1,
-    max: typeof m.max === 'number' ? m.max : 5,
-    step: typeof m.step === 'number' ? m.step : 1,
-    leftLabel: m.leftLabel || '差',
-    rightLabel: m.rightLabel || '好',
-  }
+// ── 量表 meta（共用工具）──
+function scaleMeta(q: PreviewQuestion) {
+  return resolveMeta(q.meta)
 }
 
-function scaleValues(q: any): number[] {
-  const { min, max, step } = scaleMeta(q)
-  const vals: number[] = []
-  for (let v = min; v <= max + 1e-9; v = Math.round((v + step) * 1e6) / 1e6) {
-    vals.push(v)
-  }
-  return vals
+function scaleValues(q: PreviewQuestion): number[] {
+  return buildScaleValues(q.meta)
 }
 
-function selectScale(q: any, value: number) {
-  formData[q.fieldKey] = value
+function selectScale(q: PreviewQuestion, value: number) {
+  formData[q.fieldKey] = String(value)
+}
+
+/** 读取文本框当前值（复选框拼接、量表分值统一转字符串处理） */
+function fieldText(fieldKey: string): string {
+  const raw = formData[fieldKey]
+  return raw === undefined || raw === null ? '' : String(raw)
 }
 
 // ── 复选框切换 ──
 function toggleCheckbox(fieldKey: string, value: string) {
-  const current = (formData[fieldKey] || '').split(',').filter(Boolean)
+  const current = fieldText(fieldKey).split(',').filter(Boolean)
   const idx = current.indexOf(value)
   if (idx >= 0) current.splice(idx, 1)
   else current.push(value)
@@ -269,7 +266,7 @@ function resetForm() {
                 type="button"
                 :class="[
                   'w-11 h-11 rounded-lg border text-sm font-semibold transition-colors',
-                  formData[q.fieldKey] === v
+                  formData[q.fieldKey] === String(v)
                     ? 'border-indigo-500 bg-indigo-500 text-white'
                     : 'border-[var(--color-border)] bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:border-indigo-400',
                 ]"

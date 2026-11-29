@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                                                                                                                                                                  |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                                                                                                                                                                   |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                                                                                                                                                           |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                                                                                                                                                                      |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                                                                                                                                                                  |
-| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                                                                                                                                                                  |
-| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个页面拆分、收尾修复、composable 测试、`any` 清理（utils/stores/composables 清零，components 86→59）、HTTP E2E、日志/审计、ADR、计时配置类型统一、公开页+3 个登录后页面视觉回归完成；typecheck/test(557)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact/visual(3) 通过 |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                                                                                                                                                                                    |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                                                                                                                                                                            |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                                                                                                                                                                                       |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                                                                                                                                                                                   |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                                                                                                                                                                                   |
+| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个页面拆分、收尾修复、composable 测试、`any` 清理（utils/stores/composables 清零，components 仅剩 TimerRunner 19 处）、HTTP E2E、日志/审计、ADR、计时配置类型统一、公开页+3 个登录后页面视觉回归完成；typecheck/test(568)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact/visual(3) 通过 |
 
-**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面、收尾修复、composable 测试、`any` 清理、HTTP E2E、日志/审计、ADR、计时配置类型统一、公开页与登录后视觉回归已完成；后续继续按目录清理组件/页面/服务端历史 `any`，并按需扩展视觉基线。**
+**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面、收尾修复、composable 测试、`any` 清理、HTTP E2E、日志/审计、ADR、计时配置类型统一、公开页与登录后视觉回归已完成；后续继续按目录清理页面/服务端历史 `any`，并按需扩展视觉基线。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -824,6 +824,19 @@ node scripts/smoke-prod.mjs
 - 剩余大头：`FormDesigner`（14）、`QuestionnaireFill`（10）、`QuestionnairePreview`（7）、`TimerDisplay`（4）、`TimerPreview`（5）、`TimerRunner`（19，受保护，仅补丁）。
 - 门禁：tests 557 通过；lint 0 error / 901 warning；typecheck / format / visual 3/3 通过。
 
+### 13.16 Phase 5 组件 `any` 清理第二批与问卷工具收口（2026-11-29）
+
+- 问卷组件改用具名类型：
+  - `FormDesigner`：`modelValue` / `formSettings` 复用 `SurveyDesignerField`、`FormDesignerSettings`；量表 meta 与选项解析改走共享工具；
+  - `QuestionnaireFill`：新增 `QuestionnaireDetail` / `FillQuestion` 类型，提交回调改 `unknown`；
+  - `QuestionnairePreview`：复用 `SurveyDesignerField` / `FormDesignerSettings`；
+  - `TimerDisplay` / `TimerPreview`：复用 `TimerUiConfigInput` / `TimerSkinConfigInput` / `TimerAudioConfigInput` / `TimerTeamLogoConfigInput` / `TimerStageConfig`。
+- 新增共享工具 `app/utils/questionnaire.ts`：`parseQuestionnaireOptions`、`resolveScaleMeta`、`buildScaleValues`，消除三份重复解析逻辑。
+- 新增测试 `tests/app/utils/questionnaire.test.ts`：11 个用例覆盖选项解析、量表归一化与浮点步长。
+- `app/utils/timerConfig.ts` 补充组件入参用的宽松类型别名，并修正文件头注释编码。
+- 结果：`app/components` 显式 `any` 59 → 19（仅剩受保护的 `TimerRunner`）；总 warning 901 → 856；tests 557 → 568。
+- 门禁：typecheck / test(568) / lint(0 error) / format / build / smoke:prod / smoke:artifact(9/9) / visual(3) / validate:templates / prisma validate 通过。
+
 ---
 
 ## 14. Decision Log
@@ -873,6 +886,7 @@ node scripts/smoke-prod.mjs
 | 2026-11-29 | Phase 5：新增 `app/utils/timerConfig.ts`，`useTimerConfig` 的 7 处 `any` 清零；`TimerPreviewCard.FullConfig` 复用共享类型                                                                                   | 计时配置类型此前靠 `Record<string, any>` 推断，页面与预览组件结构靠隐式兼容；统一后可获得真实字段类型与重构保护              | `app/utils`/`app/stores`/`app/composables` 显式 `any` 全部清零；lint 936 → 935；`responders` 由 null 改 undefined          |
 | 2026-11-29 | Phase 5：引入 Playwright，新增首页/登录页/登录后列表页视觉回归基线与 `test:visual` / `test:visual:update` 脚本                                                                                              | 公开页无登录/数据依赖，登录后页使用临时库 + 固定管理员，避免依赖本机 dev.db；列表页空数据稳定                                | 基线 PNG 纳入版本控制；`npx playwright test` 3/3 通过；跨平台基线需分别生成                                                |
 | 2026-11-29 | Phase 5：视觉新增 `/tournaments/create`；组件 `any` 第一批清理（StageForm/TimerBanner/MultiDeviceAlert/TimerConfig/ColorPicker/CertificateEditor/DebateTopicPicker/SpeechPermissionPanel/TimerPreviewCard） | 选择无登录、空数据、无动态日期的页面扩展基线；先清小文件与已拆分模块，避免一次性改 FormDesigner/TimerRunner 大组件           | `app/components` 86 → 59；lint 933 → 901；视觉覆盖 5 张截图；FormDesigner/Questionnaire/TimerDisplay/TimerRunner 仍待处理  |
+| 2026-11-29 | Phase 5：组件 `any` 第二批清理（FormDesigner/QuestionnaireFill/QuestionnairePreview/TimerDisplay/TimerPreview），新增 `app/utils/questionnaire.ts` 与 11 个单测                                             | 三份问卷选项/量表解析逻辑重复且靠 `any` 推断；抽共享工具可同时收口类型与行为；TimerRunner 属受保护模块，本轮不动             | `app/components` 59 → 19（仅 TimerRunner）；lint 901 → 856；tests 557 → 568；build/smoke/visual 全部通过                   |
 
 ---
 

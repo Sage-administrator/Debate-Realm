@@ -88,6 +88,13 @@ export interface SurveyFormSettings {
   showNumber: boolean
 }
 
+/** FormDesigner 使用的扩展整卷设置（包含模板开关等可选字段） */
+export interface FormDesignerSettings extends SurveyFormSettings {
+  allowSubmit?: boolean
+  showProgress?: boolean
+  shuffleQuestions?: boolean
+}
+
 export interface ScoreQuestion {
   id?: string
   title?: string

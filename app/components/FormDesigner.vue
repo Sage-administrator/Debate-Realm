@@ -16,40 +16,45 @@ import { VueDraggable } from 'vue-draggable-plus'
 import QuestionnairePreview from './QuestionnairePreview.vue'
 import RichTextEditor from './RichTextEditor.vue'
 import { sanitizeHtml } from '~/utils/richtext'
+import { resolveScaleMeta } from '~/utils/questionnaire'
+import type { FormDesignerSettings, SurveyDesignerField } from '~/utils/tournamentResult'
+
+/** 量表设置表单（与 SurveyDesignerField.meta 兼容） */
+type ScaleMetaForm = Record<string, unknown> & {
+  min: number
+  max: number
+  step: number
+  leftLabel: string
+  rightLabel: string
+}
+
+const DEFAULT_FORM_SETTINGS: FormDesignerSettings = {
+  title: '问卷标题',
+  description: '感谢您参与本次调查，您的意见对我们非常重要。',
+  allowSubmit: true,
+  showProgress: true,
+  shuffleQuestions: false,
+  submitText: '提交',
+  thankYouText: '感谢您的参与！',
+  align: 'center',
+  showNumber: true,
+}
 
 // ── Props & Emits ──
-const props = withDefaults(
-  defineProps<{
-    modelValue: any[] // 字段列表
-    formSettings?: any // 整卷设置（标题/说明/提交文案/对齐等）
-  }>(),
-  {
-    formSettings: () => ({
-      title: '问卷标题',
-      description: '感谢您参与本次调查，您的意见对我们非常重要。',
-      allowSubmit: true,
-      showProgress: true,
-      shuffleQuestions: false,
-      submitText: '提交',
-      thankYouText: '感谢您的参与！',
-      align: 'center',
-      showNumber: true,
-    }),
-  },
-)
+const props = defineProps<{
+  modelValue: SurveyDesignerField[] // 字段列表
+  formSettings?: FormDesignerSettings // 整卷设置（标题/说明/提交文案/对齐等）
+}>()
 
 const emit = defineEmits<{
-  'update:modelValue': [fields: any[]]
-  'update:formSettings': [settings: any]
+  'update:modelValue': [fields: SurveyDesignerField[]]
+  'update:formSettings': [settings: FormDesignerSettings]
 }>()
 
 // 整卷设置（本地状态，与 prop 同步；确保新增字段有默认值）
-const formSettings = reactive({ ...(props.formSettings || {}) })
-Object.assign(formSettings, {
-  submitText: props.formSettings?.submitText ?? '提交',
-  thankYouText: props.formSettings?.thankYouText ?? '感谢您的参与！',
-  align: props.formSettings?.align ?? 'center',
-  showNumber: props.formSettings?.showNumber ?? true,
+const formSettings = reactive<FormDesignerSettings>({
+  ...DEFAULT_FORM_SETTINGS,
+  ...(props.formSettings || {}),
 })
 
 // 本地变化同步到外部（克隆，避免与父级 v-model:form-settings 形成引用环）
@@ -66,8 +71,10 @@ watch(
   () => props.formSettings,
   (v) => {
     if (!v) return
-    for (const k of Object.keys(v)) {
-      if ((formSettings as any)[k] !== (v as any)[k]) (formSettings as any)[k] = (v as any)[k]
+    const target = formSettings as unknown as Record<string, unknown>
+    const source = v as unknown as Record<string, unknown>
+    for (const k of Object.keys(source)) {
+      if (target[k] !== source[k]) target[k] = source[k]
     }
   },
   { deep: true },
@@ -206,14 +213,14 @@ const fieldCategories = computed(() => [
 ])
 
 // ── 字段列表（本地状态，与 v-model 同步） ──
-const fields = ref<any[]>(props.modelValue.map((f: any) => ({ ...f })))
+const fields = ref<SurveyDesignerField[]>(props.modelValue.map((f) => ({ ...f })))
 
 // 监听 props 变化（外部加载后同步到本地）
 watch(
   () => props.modelValue,
   (val) => {
     if (val === fields.value) return
-    fields.value = val.map((f: any) => ({ ...f }))
+    fields.value = val.map((f) => ({ ...f }))
   },
   { deep: true },
 )
@@ -233,14 +240,19 @@ const selectedField = computed(() =>
 )
 
 // ── 量表 meta（确保为对象，便于 v-model 绑定）──
-const scaleMeta = computed<any>({
+function ensureScaleMeta(field: SurveyDesignerField): ScaleMetaForm {
+  const current = field.meta
+  if (current && typeof current === 'object') return current as ScaleMetaForm
+  const next: ScaleMetaForm = { min: 1, max: 5, step: 1, leftLabel: '差', rightLabel: '好' }
+  field.meta = next
+  return next
+}
+
+const scaleMeta = computed<ScaleMetaForm>({
   get() {
-    if (!selectedField.value) return { min: 1, max: 5, step: 1, leftLabel: '差', rightLabel: '好' }
-    const m = selectedField.value.meta
-    if (!m || typeof m !== 'object') {
-      selectedField.value.meta = { min: 1, max: 5, step: 1, leftLabel: '差', rightLabel: '好' }
-    }
-    return selectedField.value.meta
+    const field = selectedField.value
+    if (!field) return { min: 1, max: 5, step: 1, leftLabel: '差', rightLabel: '好' }
+    return ensureScaleMeta(field)
   },
   set(v) {
     if (selectedField.value) selectedField.value.meta = v
@@ -259,9 +271,15 @@ watch(selectedIndex, (val) => {
 function parseOptions(fieldOptions: string | null | undefined): string[] {
   if (!fieldOptions) return []
   try {
-    const parsed = JSON.parse(fieldOptions)
+    const parsed: unknown = JSON.parse(fieldOptions)
     if (Array.isArray(parsed)) {
-      return parsed.map((item: any) => (typeof item === 'string' ? item : item.label))
+      return (parsed as readonly unknown[]).map((item) => {
+        if (typeof item === 'string') return item
+        if (item && typeof item === 'object' && 'label' in item) {
+          return String(item.label ?? '')
+        }
+        return ''
+      })
     }
   } catch {
     /* 忽略解析错误 */
@@ -286,7 +304,7 @@ function addField(typeDef: FieldTypeDef) {
   const fieldKey = genUniqueFieldKey(`field_${typeDef.type}`)
   const isChoiceType = ['select', 'radio', 'checkbox'].includes(typeDef.type)
   const isScaleType = typeDef.type === 'scale'
-  const newField: any = {
+  const newField: SurveyDesignerField = {
     id: '',
     fieldName: typeDef.defaultName,
     fieldKey,
@@ -413,23 +431,16 @@ const typeIconMap: Record<string, string> = {
 }
 
 // 解析量表 meta（兜底默认值）
-function parseScaleMeta(field: any) {
-  const m = field?.meta && typeof field.meta === 'object' ? field.meta : {}
-  return {
-    min: typeof m.min === 'number' ? m.min : 1,
-    max: typeof m.max === 'number' ? m.max : 5,
-    step: typeof m.step === 'number' ? m.step : 1,
-    leftLabel: m.leftLabel || '差',
-    rightLabel: m.rightLabel || '好',
-  }
+function parseScaleMeta(field: SurveyDesignerField) {
+  return resolveScaleMeta(field.meta)
 }
 
 // ── 选项编辑（文本域形式）──
-function getOptionsString(field: any): string {
+function getOptionsString(field: SurveyDesignerField): string {
   return parseOptions(field.fieldOptions).join('\n')
 }
 
-function setOptionsFromString(field: any, text: string) {
+function setOptionsFromString(field: SurveyDesignerField, text: string) {
   const options = text
     .split('\n')
     .map((s) => s.trim())
@@ -442,8 +453,23 @@ function onFieldUpdate() {
   syncToParent()
 }
 
+// 属性面板内联操作：模板不直接解引用可空的 selectedField
+function onOptionsInput(e: Event) {
+  const field = selectedField.value
+  if (!field) return
+  setOptionsFromString(field, (e.target as HTMLTextAreaElement).value)
+  onFieldUpdate()
+}
+
+function setFieldWidth(width: string) {
+  const field = selectedField.value
+  if (!field) return
+  field.width = width
+  onFieldUpdate()
+}
+
 // 画布列表里题目说明的净化预览（避免直接显示 HTML 标签）
-function fieldDescHtml(field: any): string {
+function fieldDescHtml(field: SurveyDesignerField): string {
   const d = field?.description || ''
   return d ? sanitizeHtml(d) : ''
 }
@@ -660,7 +686,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center gap-1.5">
                     <UIcon
-                      :name="typeIconMap[field.fieldType] || 'i-lucide-square'"
+                      :name="typeIconMap[field.fieldType || ''] || 'i-lucide-square'"
                       class="w-4 h-4 text-[var(--color-accent-primary)]/80 shrink-0"
                     />
                     <!-- 题目名称：点击可直接编辑，无需切换到右侧面板 -->
@@ -696,7 +722,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
                   />
                   <!-- 选项预览（select/radio/checkbox）：改为可直接编辑 -->
                   <div
-                    v-if="['select', 'radio', 'checkbox'].includes(field.fieldType)"
+                    v-if="['select', 'radio', 'checkbox'].includes(field.fieldType || '')"
                     class="mt-2 space-y-2"
                   >
                     <!-- 当前选项列表（全部显示，不再限制只显示前3个） -->
@@ -757,7 +783,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
                   <!-- 字段元信息：仅显示题型中文标签，不暴露 fieldKey（开发态信息） -->
                   <div class="flex items-center gap-2 mt-1.5">
                     <span class="text-[10px] text-[var(--color-text-muted)]">{{
-                      typeLabelMap[field.fieldType] || field.fieldType
+                      typeLabelMap[field.fieldType || ''] || field.fieldType
                     }}</span>
                   </div>
                 </div>
@@ -1003,7 +1029,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
           <!-- 字段属性编辑表单 -->
           <div v-else class="space-y-4">
             <!-- 字段名称 -->
-            <div v-if="!['divider'].includes(selectedField.fieldType)">
+            <div v-if="!['divider'].includes(selectedField.fieldType || '')">
               <label class="block text-xs text-[var(--color-text-secondary)] mb-1">题目名称</label>
               <input
                 v-model="selectedField.fieldName"
@@ -1020,7 +1046,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
             <div
               v-if="
                 ['text', 'textarea', 'number', 'phone', 'email', 'date'].includes(
-                  selectedField.fieldType,
+                  selectedField.fieldType || '',
                 )
               "
             >
@@ -1048,7 +1074,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
             </div>
 
             <!-- 选项编辑 -->
-            <div v-if="['select', 'radio', 'checkbox'].includes(selectedField.fieldType)">
+            <div v-if="['select', 'radio', 'checkbox'].includes(selectedField.fieldType || '')">
               <label class="block text-xs text-[var(--color-text-secondary)] mb-1">
                 选项列表
                 <span class="text-[var(--color-text-muted)]">（每行一个）</span>
@@ -1058,12 +1084,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
                 rows="4"
                 class="fd-input resize-none"
                 placeholder="每行一个选项"
-                @input="
-                  (e: Event) => {
-                    setOptionsFromString(selectedField, (e.target as HTMLTextAreaElement).value)
-                    onFieldUpdate()
-                  }
-                "
+                @input="onOptionsInput"
               />
             </div>
 
@@ -1149,7 +1170,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
             </div>
 
             <!-- 字段宽度 -->
-            <div v-if="!['divider', 'heading', 'members'].includes(selectedField.fieldType)">
+            <div v-if="!['divider', 'heading', 'members'].includes(selectedField.fieldType || '')">
               <label class="block text-xs text-[var(--color-text-secondary)] mb-1">字段宽度</label>
               <div class="grid grid-cols-2 gap-1.5">
                 <button
@@ -1160,12 +1181,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
                       ? 'border-indigo-500 bg-indigo-600 text-white dark:bg-indigo-500/15 dark:text-indigo-300'
                       : 'border-[var(--color-border)] bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-tertiary)]',
                   ]"
-                  @click="
-                    () => {
-                      selectedField.width = 'half'
-                      onFieldUpdate()
-                    }
-                  "
+                  @click="setFieldWidth('half')"
                 >
                   半宽
                 </button>
@@ -1177,12 +1193,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
                       ? 'border-indigo-500 bg-indigo-600 text-white dark:bg-indigo-500/15 dark:text-indigo-300'
                       : 'border-[var(--color-border)] bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-tertiary)]',
                   ]"
-                  @click="
-                    () => {
-                      selectedField.width = 'full'
-                      onFieldUpdate()
-                    }
-                  "
+                  @click="setFieldWidth('full')"
                 >
                   全宽
                 </button>
@@ -1191,7 +1202,7 @@ const activeFieldType = computed(() => selectedField.value?.fieldType || '')
 
             <!-- 必填开关 -->
             <div
-              v-if="!['divider', 'heading'].includes(selectedField.fieldType)"
+              v-if="!['divider', 'heading'].includes(selectedField.fieldType || '')"
               class="flex items-center justify-between h-8"
             >
               <label class="text-xs text-[var(--color-text-secondary)]">必填字段</label>
