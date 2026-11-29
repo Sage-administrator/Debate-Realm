@@ -8,6 +8,7 @@ import {
   TOURNAMENT_FORMATS,
   buildScheduleCsv,
   extractNameList,
+  getScheduleFormatDisplay,
   getScheduleViewMode,
   groupScheduleMatchesByRound,
   parseTopicPool,
@@ -228,6 +229,9 @@ export function useSchedulePage() {
   // ─── 分组 / 视图 ────────────────────────────────────────────────────
   const matchesByRound = computed(() => groupScheduleMatchesByRound(matches.value))
   const viewMode = computed(() => getScheduleViewMode(tournament.value?.format))
+  const formatDisplay = computed(() =>
+    getScheduleFormatDisplay(tournament.value?.format, matches.value.length),
+  )
   const forceListView = ref(false)
   const bracketMatches = computed(() => toBracketMatches(matches.value, tournament.value?.format))
 
@@ -416,7 +420,7 @@ export function useSchedulePage() {
       if (!confirm('⚠️ 该比赛已完赛，删除后将无法恢复晋级关系。确认删除？')) return
     }
 
-    await withMatchLock(
+    const result = await withMatchLock(
       match.id,
       async () => {
         await deleteMatch(match.id, match.version || 1)
@@ -425,6 +429,7 @@ export function useSchedulePage() {
       '删除比赛',
     )
 
+    if (!result) return
     toast.add({ title: '比赛已删除', color: 'success' })
     await loadMatches()
   }
@@ -739,6 +744,7 @@ export function useSchedulePage() {
     isMatchLocked,
     matchesByRound,
     viewMode,
+    formatDisplay,
     forceListView,
     bracketMatches,
     showCreateModal,

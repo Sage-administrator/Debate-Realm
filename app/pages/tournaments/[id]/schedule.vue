@@ -37,6 +37,7 @@ const {
   matchLocks,
   matchesByRound,
   viewMode,
+  formatDisplay,
   forceListView,
   bracketMatches,
   showCreateModal,
@@ -63,13 +64,16 @@ const {
   handleGenerate,
   showDrawLotsModal,
   drawLotsForm,
+  openDrawLotsModal,
   addTopic,
   removeTopic,
   downloadTopicTemplate,
   handleTopicCsvUpload,
   runDrawLots,
+  exportSchedule,
   showResultSettingsModal,
   resultSettingsForm,
+  openResultSettingsModal,
   saveResultSettings,
 } = useSchedulePage()
 
@@ -130,6 +134,32 @@ function closeResultSettings() {
           />
         </div>
       </NuxtLink>
+
+      <!-- 赛程操作入口 -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="text-sm text-[var(--color-text-secondary)]">
+          当前赛制：<span :class="formatDisplay.style">{{ formatDisplay.text }}</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <UButton size="sm" color="primary" icon="i-lucide-sparkles" @click="openGenerateModal">
+            自动生成赛程
+          </UButton>
+          <UButton size="sm" variant="outline" icon="i-lucide-shuffle" @click="openDrawLotsModal">
+            抽签管理
+          </UButton>
+          <UButton size="sm" variant="outline" icon="i-lucide-download" @click="exportSchedule">
+            导出赛程
+          </UButton>
+          <UButton
+            size="sm"
+            variant="outline"
+            icon="i-lucide-award"
+            @click="openResultSettingsModal"
+          >
+            佳辩设置
+          </UButton>
+        </div>
+      </div>
 
       <ScheduleTeamEditor
         v-model:new-team-input="newTeamInput"

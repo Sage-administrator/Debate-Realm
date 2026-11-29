@@ -195,6 +195,21 @@ export function estimateScheduleMatches(
   }
 }
 
+/** 赛制展示文案（页面头部）。 */
+export function getScheduleFormatDisplay(
+  format: string | null | undefined,
+  matchCount: number,
+): { text: string; style: string } {
+  if (!format) {
+    if (matchCount > 0)
+      return { text: '自定义赛制（手动添加）', style: 'text-amber-600 font-medium' }
+    return { text: '未设置赛制（点击"自动生成赛程"选择）', style: 'text-amber-600 font-medium' }
+  }
+  const matched = TOURNAMENT_FORMATS.find((item) => item.value === format)
+  if (matched) return { text: matched.name, style: 'text-primary font-medium' }
+  return { text: format, style: 'text-primary font-medium' }
+}
+
 /** 比赛状态文案。 */
 export function getScheduleMatchStatusLabel(status: string | null | undefined): string {
   if (status === 'finished') return '已完赛'

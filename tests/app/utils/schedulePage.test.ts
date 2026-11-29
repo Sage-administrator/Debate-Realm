@@ -5,6 +5,7 @@ import {
   getScheduleViewMode,
   toBracketMatches,
   estimateScheduleMatches,
+  getScheduleFormatDisplay,
   getScheduleMatchStatusLabel,
   getScheduleMatchStatusClass,
   buildScheduleCsv,
@@ -157,6 +158,18 @@ describe('estimateScheduleMatches', () => {
 
   it('returns 0 for unknown format', () => {
     expect(estimateScheduleMatches('unknown', 8)).toBe('0')
+  })
+})
+
+describe('getScheduleFormatDisplay', () => {
+  it('describes manual/custom schedules', () => {
+    expect(getScheduleFormatDisplay(null, 0).text).toBe('未设置赛制（点击"自动生成赛程"选择）')
+    expect(getScheduleFormatDisplay('', 2).text).toBe('自定义赛制（手动添加）')
+  })
+
+  it('returns known format names and raw unknown values', () => {
+    expect(getScheduleFormatDisplay('single_elimination', 0).text).toBe('单败淘汰赛')
+    expect(getScheduleFormatDisplay('custom_format', 0).text).toBe('custom_format')
   })
 })
 
