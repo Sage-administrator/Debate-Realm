@@ -85,8 +85,9 @@ npm run smoke:artifact
 
 脚本会以 `BUILD_IN_PLACE=true` 构建、补齐原生模块、打包为 `tar.gz` 并解包到临时目录，
 再在全新临时数据库上执行 `migrate deploy` + `db:seed`，最后从解包目录启动并断言
-`/`、只读 API 返回 200，且 seed 管理员可登录。可选环境变量：
-`ARTIFACT_SKIP_BUILD=1`（复用现有产物）、`ARTIFACT_KEEP=1`（保留临时目录）、`ARTIFACT_PORT`。
+`/`、只读 API 返回 200，seed 管理员可登录，并继续执行 HTTP E2E：
+创建团队 → 创建赛事 → 生成单败赛程 → 读取赛程 → 录入赛果 → 查询积分榜。
+可选环境变量：`ARTIFACT_SKIP_BUILD=1`（复用现有产物）、`ARTIFACT_KEEP=1`（保留临时目录）、`ARTIFACT_PORT`。
 
 ---
 
@@ -161,7 +162,7 @@ node scripts/smoke-prod.mjs
 脚本会启动构建产物、请求 `/` 与 `/api/tournaments/public.list`，断言 HTTP 200，
 并在退出时清理子进程。
 
-离线 artifact 验证（验证产物可打包、解包后独立启动，并覆盖新库迁移 + seed + 登录）：
+离线 artifact 验证（验证产物可打包、解包后独立启动，并覆盖新库迁移 + seed + 登录 + HTTP E2E）：
 
 ```bash
 npm run smoke:artifact
