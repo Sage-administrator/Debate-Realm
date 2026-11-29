@@ -608,16 +608,16 @@ node scripts/smoke-prod.mjs
 
 > Agent 每完成一个阶段必须更新本表；未更新视为阶段未完成。
 
-| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                                                                                                           |
-| ---------------------------- | ------ | ---------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                                                                                                            |
-| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                                                                                                    |
-| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                                                                                                               |
-| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                                                                                                           |
-| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                                                                                                           |
-| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个页面拆分、收尾修复、composable 测试、`any` 清理（utils/stores/composables 全部清零）、HTTP E2E、日志/审计、ADR、计时配置类型统一完成；typecheck/test(557)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过 |
+| 阶段                         | 状态   | 开始日期   | 完成日期   | 负责人 | Gate 结果                                                                                                                                                                                                                                             |
+| ---------------------------- | ------ | ---------- | ---------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 安全网与基线         | 已完成 | 2026-11-21 | 2026-11-21 | Agent  | 全部通过                                                                                                                                                                                                                                              |
+| Phase 1 运维层局部重写       | 已完成 | 2026-11-21 | 2026-11-25 | Agent  | 本地离线 artifact + typecheck/test/lint 通过；CI workflow 未运行                                                                                                                                                                                      |
+| Phase 2 安全边界局部重写     | 已完成 | 2026-11-25 | 2026-11-25 | Agent  | 权限矩阵/注销/上传/限流测试通过；typecheck/test/lint/format/build/coverage/smoke 通过                                                                                                                                                                 |
+| Phase 3 数据一致性修复       | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(324)/lint/format/build/coverage/smoke 通过；前端状态对齐与迁移副本验证通过                                                                                                                                                             |
+| Phase 4 运行时校验与文档收口 | 已完成 | 2026-11-26 | 2026-11-26 | Agent  | typecheck/test(345)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact 通过                                                                                                                             |
+| Phase 5 技术债与持续演进     | 进行中 | 2026-11-28 | —          | Agent  | 四个页面拆分、收尾修复、composable 测试、`any` 清零、HTTP E2E、日志/审计、ADR、计时配置类型统一、公开页视觉回归完成；typecheck/test(557)/lint(0 error)/format/build/coverage/validate:templates/prisma validate/smoke:prod/smoke:artifact/visual 通过 |
 
-**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面、收尾修复、composable 测试、`any` 清理、HTTP E2E、日志/审计、ADR 与计时配置类型统一已完成；剩余视觉回归。**
+**当前阶段：Phase 5 进行中（用户已批准启动，按“单模块 + 独立分支 + 先补特征测试”推进）。四个超大页面、收尾修复、composable 测试、`any` 清理、HTTP E2E、日志/审计、ADR、计时配置类型统一与公开页视觉回归已完成；后续为持续维护与按需扩展视觉基线。**
 
 ### 13.1 Phase 0 基线指标（2026-11-21）
 
@@ -795,6 +795,21 @@ node scripts/smoke-prod.mjs
 - 结果：`app/utils`、`app/stores`、`app/composables` 的显式 `any` 全部清零。
 - 门禁：tests 557 通过；lint 0 error / 935 warning；coverage 74.98% statements；typecheck / format / build / smoke:prod / smoke:artifact 通过。
 
+### 13.14 Phase 5 公开页视觉回归（2026-11-29）
+
+- 引入 `@playwright/test` 与 Chromium（仅开发依赖/本地浏览器）。
+- 新增 `playwright.config.ts`：
+  - 使用 `npm run start` 启动构建产物；
+  - 端口 3300，固定 1440×1000、zh-CN、Asia/Shanghai、light 主题；
+  - 截图差异阈值 1%，动画关闭。
+- 新增 `tests/visual/public-pages.spec.ts`：首页与登录页全页截图基线。
+- 新增 npm scripts：
+  - `npm run test:visual`（先构建再跑视觉回归）
+  - `npm run test:visual:update`（更新基线）
+- `.gitignore` 增加 `test-results` / `playwright-report` / `blob-report`；基线 PNG 纳入版本控制。
+- 验证：`npx playwright test` 2/2 通过（landing / login）。
+- 说明：当前基线为 Windows/Chromium；跨平台基线需在对应平台单独生成。
+
 ---
 
 ## 14. Decision Log
@@ -842,6 +857,7 @@ node scripts/smoke-prod.mjs
 | 2026-11-29 | Phase 5：新增 `server/utils/logger.ts` 与请求日志中间件；注销/录分/上传接入审计事件；新增 `LOG_LEVEL` / `LOG_REQUESTS`                                                                          | 现有日志为非结构化 console，难以采集且可能泄露 token；请求日志与审计需要统一格式                                             | 日志 JSON 行 + 自动脱敏；测试环境默认关闭请求日志；新增 5 个日志测试；coverage 74.71% → 74.98%                             |
 | 2026-11-29 | Phase 5：新增认证存储与多实例就绪 ADR（Proposed，仅评估）                                                                                                                                       | 这两项属于结构性变更，需先明确风险、迁移顺序与触发条件；当前不满足直接实施条件                                               | 不改代码/数据库；`ARCHITECTURE.md` 增加 ADR 索引；后续按 ADR 单独批准执行                                                  |
 | 2026-11-29 | Phase 5：新增 `app/utils/timerConfig.ts`，`useTimerConfig` 的 7 处 `any` 清零；`TimerPreviewCard.FullConfig` 复用共享类型                                                                       | 计时配置类型此前靠 `Record<string, any>` 推断，页面与预览组件结构靠隐式兼容；统一后可获得真实字段类型与重构保护              | `app/utils`/`app/stores`/`app/composables` 显式 `any` 全部清零；lint 936 → 935；`responders` 由 null 改 undefined          |
+| 2026-11-29 | Phase 5：引入 Playwright，新增首页/登录页视觉回归基线与 `test:visual` / `test:visual:update` 脚本                                                                                               | 公开页无登录/数据依赖，适合作为视觉回归起点；后续可逐步增加认证后页面                                                        | 基线 PNG 纳入版本控制；`npx playwright test` 2/2 通过；跨平台基线需分别生成                                                |
 
 ---
 
